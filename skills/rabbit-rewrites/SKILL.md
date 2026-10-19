@@ -3,7 +3,7 @@ name: rabbit-rewrites
 description: Rewrite the prose the engine flagged using a small local model over an OpenAI-compatible endpoint, instead of spending a frontier model on it. Use when the user wants to de-slop or humanize a draft offline, on a Raspberry Pi, in CI, or in a pre-commit hook, mentions llama.cpp, llama-server, Ollama, LM Studio, vLLM, or OpenRouter for writing work, asks which local model is good enough to clean up their writing, wants rewriting that costs no API tokens, or asks to benchmark or compare models on a rewriting task. Covers endpoint setup, planning what would be sent, applying gated rewrites in place, and measuring a model's pass rate.
 license: MIT
 metadata:
-  version: "0.5.0"
+  version: "0.6.0"
 ---
 
 # Model-backed rewriting
@@ -54,6 +54,14 @@ For hosted endpoints (e.g. OpenRouter), specify the environment variable holding
   "api_key_env": "OPENROUTER_API_KEY"
 }
 ```
+
+Shipped presets for the recommended models live in `references/presets/`. Copy one to the project root as `.rabbit-model`:
+
+```bash
+cp skills/rabbit-rewrites/references/presets/deslop-qwen3-4b.json .rabbit-model
+```
+
+A preset may also set `system_prompt` to override the engine's default prompt. That is useful for narrowly-tuned models whose weights already exclude slop and do not need a long instruction. See `references/models.md` for the catalog, the caveat boxes, and the download commands.
 
 ## 3. Recommended models and download locations
 

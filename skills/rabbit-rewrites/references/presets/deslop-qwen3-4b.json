@@ -1,0 +1,13 @@
+{
+  "_about": "Recommended preset for erikkannike/qwen3-4b-deslop-v4, a Qwen3-4B-Instruct-2507 fine-tune with assistant habits (em dashes, signposting, lists of three, 'not X but Y', buzzwords, bold headers, emoji) trained out of its weights. Use this as the .rabbit-model for deslop and voice rewrites where the input has no specific facts to preserve (blog posts, essays, forum replies, LinkedIn updates). For technical content with names/dates/paths/URLs that must survive, use a fact-fidelity rewriter like jialinyyzz/humanizer or gohumanize-open-humanizer-qlora instead. Temperature 0.7 matches the model's training sampling; the engine default of 0.2 lands on the most-likely path, which for this model is also the path most likely to collapse to blandness (the v3 failure the model card documents).",
+
+  "base_url": "http://127.0.0.1:11434/v1",
+  "model": "hf.co/erikkannike/qwen3-4b-deslop-v4-GGUF:Q4_K_M",
+
+  "context_tokens": 4096,
+  "max_output_tokens": 640,
+  "temperature": 0.7,
+  "disable_thinking": true,
+
+  "system_prompt": "You are a copy editor.\n\nRewrite the passage in plain, direct English. Keep every number, date, name, file path, URL, and quoted phrase exactly as written. Keep all markdown unchanged: code spans, links, list markers, headings, and emphasis. Do not add facts, opinions, examples, or a closing summary sentence. Do not change the meaning.\n\nReply with only the rewritten passage and nothing else: no preamble, no commentary, no labels, no surrounding quotes, no code fence."
+}

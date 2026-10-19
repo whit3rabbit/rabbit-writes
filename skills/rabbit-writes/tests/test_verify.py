@@ -72,6 +72,75 @@ def test_an_added_em_dash_is_caught():
 
 
 # --------------------------------------------------------------------------
+# the direction guard, behind scan_fn
+#
+# verify.py cannot import scan.py (scan.py imports this module lazily, and a
+# module-level import the other way closes the loop), so the guard takes the
+# scanner as a parameter. These tests pin the contract with a canned scanner:
+# which findings fail the gate, which are reported without failing, and what
+# happens when the scanner itself blows up.
+# --------------------------------------------------------------------------
+
+def _two_sided_scan(before, after):
+    """A scan_fn returning `before` for the original and `after` for the
+    rewrite, in call order."""
+    state = {"n": 0}
+
+    def scan_fn(_text):
+        findings = before if state["n"] == 0 else after
+        state["n"] += 1
+        return findings
+
+    return scan_fn
+
+
+def test_a_down_rule_increase_fails_the_direction_guard():
+    verify = verify_module()
+    scan_fn = _two_sided_scan(
+        [{"id": "tier1", "match": "delve"}],
+        [{"id": "tier1", "match": "delve"},
+         {"id": "tier1", "match": "delve"}])
+    result = verify.validate("a passage", "a rewrite", scan_fn=scan_fn)
+    assert not result["ok"]
+    assert any(v["kind"] == "signature rule count increased"
+               and "tier1" in v["detail"] for v in result["violations"]), \
+        result["violations"]
+
+
+def test_a_flipped_statistic_is_reported_without_failing_the_guard():
+    """`uniformity` and its three siblings are document-level threshold
+    statistics, the ones rewrite.py's DOCUMENT_IDS calls not fixable by
+    editing any one span. A word swap elsewhere in the document can push one
+    across its threshold, so a 0 -> 1 flip rides along in direction_moves
+    rather than vetoing the run."""
+    verify = verify_module()
+    scan_fn = _two_sided_scan([], [{"id": "uniformity", "band": "craft"}])
+    result = verify.validate("a passage", "a rewrite", scan_fn=scan_fn)
+    assert result["ok"], result["violations"]
+    assert [m["rule_id"] for m in result["direction_moves"]] == ["uniformity"]
+
+
+def test_a_scanner_failure_leaves_the_rest_of_validation_running():
+    """The guard fails closed on a scanner crash: no direction violations,
+    and every other preservation check still ran."""
+    def scan_fn(_text):
+        raise RuntimeError("scanner blew up")
+
+    result = verify_module().validate("a passage", "a rewrite",
+                                      scan_fn=scan_fn)
+    assert result["ok"], result["violations"]
+    assert result["direction_moves"] == []
+
+
+def test_no_scan_fn_means_no_direction_guard():
+    """Callers that do not inject a scanner get every other check and no
+    direction guard at all."""
+    result = verify_module().validate("a passage", "a rewrite")
+    assert result["ok"], result["violations"]
+    assert result["direction_moves"] == []
+
+
+# --------------------------------------------------------------------------
 # --allow-structure, for voice conversions
 #
 # A conversion reorders sections and rewrites headings because the profile told

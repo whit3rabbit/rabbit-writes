@@ -59,7 +59,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Rebuild the clawhub skill folders and publish each one.")
     parser.add_argument("--skill", action="append", default=[],
-                        help="Publish only this skill. Repeatable. Default: all five.")
+                        help="Publish only this skill. Repeatable. Default: all six.")
     parser.add_argument("--dry-run", action="store_true",
                         help="Forward --dry-run to the CLI, which resolves the "
                              "publish without uploading.")

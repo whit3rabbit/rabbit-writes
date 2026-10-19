@@ -4,7 +4,7 @@ description: Write, edit, or audit prose in a specific person's saved voice, or 
 license: MIT
 compatibility: Python 3.9+ (any harness), stdlib only. Nothing to install.
 metadata:
-  version: "0.5.0"
+  version: "0.6.0"
 ---
 
 # Rabbit writes
@@ -76,6 +76,8 @@ Pick one by what the user wants done.
 | **voice** | A profile exists and the user is the author. "rewrite this in my voice", "make this sound like me", "does this sound like me" | Sentences, paragraphs, order, openings, connectors, anything the profile specifies | Facts, stance, first person the source lacked, the do-not-touch list | The conversion offer first, then the depth the user picked |
 | **draft** | "write me a…", with no source text | n/a, the prose is new | Invented facts | The prose only |
 | **ste** | "STE", "Simplified Technical English", "ASD-STE100", "check this as engineering docs" | n/a, report-only | Invented facts | Findings only, no rewrite. The counted five run in every scan; this mode adds the advisory vocabulary band |
+
+**Draft-mode default model.** When the engine produces new prose rather than editing a draft, no input facts need preserving and the generative-clean shape wins. The `deslop-qwen3-4b.json` preset shipped with the `rabbit-rewrites` skill (a Qwen3-4B-Instruct-2507 fine-tune with assistant habits trained out of the weights) is the recommended baseline. Its model card documents the slop score falling from 121 to 12.5 per 1000 words on a 40-prompt held-out test. Read that skill's preset README for the caveat box (invented names, flat voice, length overruns) before relying on it for content a reader will publish.
 
 **A file path tells you where the text lives, not how much of it to change.** Route on what the user wants done. When that is unclear on an existing document, ask (see below) rather than defaulting to the smallest safe edit. Defaulting quietly to the smallest edit is how a request to convert a document into someone's voice comes back as three word swaps.
 

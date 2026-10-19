@@ -124,6 +124,60 @@ these samples is not circular. Detection has to come from the prose, not the
 signature. The day a pattern matches the footer, that changes, and the samples
 would need relabeling as trivial. That fact rides along in each sample's notes.
 
+## The second axis: transformation
+
+`label` says what the text *is* (`human` or `generated`). `transformation` says
+how the text was *produced* when it is not what it appears to be. The names
+match the four categories in Van Vlasselaer et al. 2026, *Who wrote this?
+Evaluating the reliability of AI detection tools in higher education* (Int J
+Educ Integ 22:16), which tested GPTZero, Pangram, Copyleaks, and Turnitin over
+160 synthetic papers with known ground truth and then applied the best
+performer, Pangram, to 1,163 real master's theses with no ground truth
+available as a separate, descriptive check (45.5% flagged):
+
+| | fully AI | hybrid (sections replaced) | humanised (AI rewritten to look human) |
+|---|---|---|---|
+| Pangram | 65% TP, 97.5% inclusive | 92.5% TP | 92.5% TP |
+| Turnitin | 100% FN | 60% TP | 50% TP |
+| Copyleaks | 75% FN, 100% under | 30% TP | 22.5% TP |
+| GPTZero | 70% FN, 100% under | 0% TP | 2.5% TP |
+
+A corpus that only stores `label` cannot measure what the paper measured. The
+`transformation` field lets the corpus carry hybrid and humanised samples, each
+pinned against the ground-truth fraction that lets us score underestimation as
+underestimation rather than as detection rate.
+
+```bash
+# a hybrid sample: a human-written master's thesis with the literature review
+# section replaced by GPT-4o output. Ground-truth AI fraction is the word share
+# of the replaced section.
+python3 add_sample.py ~/hybrid/thesis-01.txt \
+  --id hybrid-thesis-01 --label generated --transformation hybrid \
+  --ground-truth-ai-fraction 0.32 \
+  --register docs \
+  --model claude-sonnet-4-5 --generated 2025-05-12 \
+  --prompt "Generate literature review from this abstract" \
+  --source-archive ... --why-credible ...
+
+# a humanised sample: the same hybrid thesis, passed through the paper's
+# "humanising prompt" to add modest hedges and vary sentence structure. Same
+# ground-truth fraction (the AI part is the same AI part), same model record.
+python3 add_sample.py ~/humanised/thesis-01.txt \
+  --id humanised-thesis-01 --label generated --transformation humanised \
+  --ground-truth-ai-fraction 0.32 \
+  --register docs \
+  --model claude-sonnet-4-5 --generated 2025-05-13 \
+  --prompt "Humanise the AI sections while keeping meaning intact" \
+  --source-archive ... --why-credible ...
+```
+
+The schema refuses `transformation: hybrid` without a `ground_truth_ai_fraction`,
+refuses a `human` label with any non-`none` transformation, and refuses the
+boundary fractions `0` and `1`. A hybrid at 0% is a human sample, and a hybrid
+at 100% is a generated sample: both belong in `label`. The exact rules are
+pinned in `test_corpus_harness.py` under "transformation axis", and the
+existing manifest still validates without changes.
+
 ## Why the text is not committed
 
 Hash-only. The manifest records the source URL, the archive URL, the publication

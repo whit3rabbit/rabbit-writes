@@ -62,6 +62,15 @@ def main():
     ap.add_argument("file", help="the text to register")
     ap.add_argument("--id", required=True)
     ap.add_argument("--label", required=True, choices=corpus_io.LABELS)
+    ap.add_argument("--transformation", default="none",
+                    choices=corpus_io.TRANSFORMATIONS,
+                    help="how the text was produced when it is not what "
+                         "`label` says: hybrid replaces sections with AI; "
+                         "humanised rewrites AI to look human. Default `none`")
+    ap.add_argument("--ground-truth-ai-fraction",
+                    help="for hybrid or humanised: the fraction of the text "
+                         "that was AI-generated, as a decimal in (0, 1). "
+                         "Required when transformation is not none")
     ap.add_argument("--register", required=True,
                     help="which register this document is written in, so a "
                          "false-positive rate can be reported per register")
@@ -132,6 +141,14 @@ def main():
         "sha256": sha,
         "provenance": {k: v for k, v in provenance.items() if v},
     }
+    # Carry the transformation axis only when the user asked for something
+    # other than the default. An absent field is the documented representation
+    # of `none`, and the field stays out of the JSON entirely rather than
+    # showing up as `"transformation": "none"` on every line of the manifest.
+    if args.transformation != "none":
+        sample["transformation"] = args.transformation
+    if args.ground_truth_ai_fraction:
+        sample["ground_truth_ai_fraction"] = args.ground_truth_ai_fraction
 
     manifest["samples"] = [s for s in manifest["samples"] if s["id"] != args.id]
     manifest["samples"].append(sample)

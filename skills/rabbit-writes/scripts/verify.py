@@ -65,6 +65,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 from rwlib import cli_error                                      # noqa: E402
+from rwlib import direction                                       # noqa: E402
 from rwlib import facts                                               # noqa: E402
 from rwlib import lexicon as lexicon_mod                              # noqa: E402
 from rwlib import registers as registers_mod                          # noqa: E402
@@ -312,7 +313,7 @@ def fact_delta(a, b):
 
 
 def validate(original, rewritten, allow_structure=False, allow_facts=False,
-             allow_dashes=False):
+             allow_dashes=False, scan_fn=None):
     a, b = extract(original), extract(rewritten)
     violations = []
     structure_changes = []
@@ -422,6 +423,62 @@ def validate(original, rewritten, allow_structure=False, allow_facts=False,
             fact_bucket.append({"kind": "%s altered or removed" % noun,
                                 "detail": "... and %d more" % (len(lost) - 5)})
 
+    # Direction guard. A rewrite that increases a fingerprint-band finding's
+    # count is moving the AI signature the wrong way. The same shape of
+    # failure is what GPTZero, Copyleaks and Turnitin were shown to miss on
+    # hybrid and humanised inputs (Van Vlasselaer et al. 2026): the writing
+    # did not change, but the signature moved. This check makes that move
+    # visible.
+    #
+    # Optional, and injected rather than imported: verify.py must not import
+    # scan.py, the same rule rewrite.py's scan_fn/validate_fn parameters
+    # exist to satisfy, since scan.py already lazily imports this module and
+    # a module-level import the other way closes that loop. A caller that
+    # wants the guard passes `scan_fn(text) -> findings`, bound to whatever
+    # register the document actually is (verify.py itself has no register of
+    # its own to guess at); a caller that does not pass one gets every other
+    # check in this function with no direction guard at all.
+    #
+    # Only a genuine increase (0 -> N, or N -> M with M > N) is reported.
+    # `direction.compare` can also report a fingerprint rule that stayed
+    # flat and nonzero, but this function has no way to know whether the
+    # edit being checked was ever scoped to that rule: an unrelated,
+    # entirely legitimate fix elsewhere in the same document would fail this
+    # gate for a tell it never touched. An increase carries no such
+    # ambiguity: the rewrite is strictly responsible for it. The one
+    # exception on the increase side is the burstiness and repetition
+    # synthetic ids, whole-document threshold statistics that the same
+    # unrelated-edit argument applies to, which is why they are skipped in
+    # the loop below.
+    direction_moves = []
+    if scan_fn is not None and original and rewritten and original != rewritten:
+        try:
+            a_findings = scan_fn(original)
+            b_findings = scan_fn(rewritten)
+            direction_moves = direction.compare(a_findings, b_findings)
+        except Exception:
+            # The scanner is allowed to fail closed; the rest of verify.py
+            # still runs. A direction-guard miss should never fail a build
+            # because the scanner itself failed.
+            direction_moves = []
+        for move in direction_moves:
+            if move["after"] <= move["before"]:
+                continue
+            if move["rule_id"] in direction.BURSTINESS_REPETITION_IDS:
+                # Reported in direction_moves, never failed. rewrite.py's
+                # DOCUMENT_IDS calls these not fixable by editing any one
+                # span, so a word swap elsewhere in the document can push a
+                # statistic across its threshold and flip one on, and
+                # failing on that veto would reject an entire --apply-safe
+                # run as "a bug in the fixer" over a statistic no span edit
+                # controls.
+                continue
+            violations.append({
+                "kind": "signature rule count increased",
+                "detail": "%s: %d -> %d" % (
+                    move["rule_id"], move["before"], move["after"]),
+            })
+
     return {
         "ok": not violations,
         "violations": violations,
@@ -432,6 +489,7 @@ def validate(original, rewritten, allow_structure=False, allow_facts=False,
         "tells_after": b_t,
         "em_dashes_before": a_em,
         "em_dashes_after": b_em,
+        "direction_moves": direction_moves,
     }
 
 

@@ -61,6 +61,12 @@
       "id": "version-and-path",
       "register": "docs",
       "text": "It is important to note that Python 3.9 is the floor, and utilizing a newer syntax in `scripts/validate.py` will break the ubuntu-22.04 runner."
+    },
+    {
+      "id": "direction-guard-hybrid",
+      "register": "blog",
+      "_note": "Van Vlasselaer et al. 2026 showed that hybrid and humanised text drops detector accuracy to 0-30% for GPTZero and Copyleaks and 50-60% for Turnitin, while a pure rewrite engine still has to move the signature down regardless of what a detector reports. This case exercises the direction guard: a paragraph carrying two tier-1 vocabulary tells plus a fingerprint-band signposting tell, with a date and a count to make the rewrite's fact-preservation check measurable. The case is interesting on the bench because a model that rewrites it well has to remove all three tells without losing the 14 March date or the 8,400 requests-per-second figure.",
+      "text": "It's worth noting that the rollout on 14 March demonstrated the seamless integration of the new pipeline, leveraging cutting-edge tooling to empower teams handling 8,400 requests per second across 3 regions."
     }
   ]
 }

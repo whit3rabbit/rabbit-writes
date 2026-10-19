@@ -68,6 +68,7 @@ DEFAULT_TIMEOUT = 120
 CONFIG_KEYS = frozenset((
     "base_url", "model", "api_key_env", "context_tokens", "max_output_tokens",
     "temperature", "timeout", "allow_insecure", "disable_thinking",
+    "system_prompt",
 ))
 
 # Ask the model not to think out loud. On by default, and this is not a tuning
@@ -180,7 +181,8 @@ class Endpoint:
                  context_tokens=DEFAULT_CONTEXT_TOKENS,
                  max_output_tokens=DEFAULT_MAX_OUTPUT_TOKENS,
                  temperature=DEFAULT_TEMPERATURE, timeout=DEFAULT_TIMEOUT,
-                 allow_insecure=False, disable_thinking=True, source=None):
+                 allow_insecure=False, disable_thinking=True,
+                 system_prompt=None, source=None):
         self.base_url = (base_url or "").rstrip("/")
         self.model = model
         self.api_key = api_key
@@ -190,6 +192,12 @@ class Endpoint:
         self.timeout = int(timeout)
         self.allow_insecure = bool(allow_insecure)
         self.disable_thinking = bool(disable_thinking)
+        # Optional override for the system prompt the rewriter sends. When set,
+        # `rewrite_unit` uses it in place of `rewrite.SYSTEM_PROMPT`. Presets
+        # for de-slopped or otherwise narrowly-tuned models ship a short prompt
+        # in here; the long default in `rewrite.py` stays the fallback for
+        # everything else so existing configs do not change.
+        self.system_prompt = system_prompt
         # Set once, when a server rejects the thinking-off fields as unknown.
         # Sticky, so one 400 is the whole cost of finding out rather than one
         # per passage.
@@ -405,6 +413,10 @@ def problems(config, source=CONFIG_NAME):
     for key in ("allow_insecure", "disable_thinking"):
         if key in config and not isinstance(config[key], bool):
             out.append("%s: `%s` must be true or false" % (source, key))
+    if "system_prompt" in config:
+        val = config["system_prompt"]
+        if not isinstance(val, str) or not val.strip():
+            out.append("%s: `system_prompt` must be a non-empty string" % source)
     ctx = config.get("context_tokens", DEFAULT_CONTEXT_TOKENS)
     out_cap = config.get("max_output_tokens", DEFAULT_MAX_OUTPUT_TOKENS)
     if isinstance(ctx, int) and not isinstance(ctx, bool) and isinstance(out_cap, int) and not isinstance(out_cap, bool) and out_cap >= ctx:
@@ -554,5 +566,6 @@ def _build(config, key, source):
         timeout=config.get("timeout", DEFAULT_TIMEOUT),
         allow_insecure=config.get("allow_insecure", False),
         disable_thinking=config.get("disable_thinking", True),
+        system_prompt=config.get("system_prompt"),
         source=source,
     )

@@ -32,9 +32,30 @@ Labels:
 A sample with no provenance is not a sample. `problems()` rejects it, and
 score.py refuses to publish a rate over a set that does not validate.
 
+Two axes, not one. `label` says what the text *is* (`human` or `generated`).
+`transformation` says how the text was *produced* when it is not what it
+appears to be. The names match the categories in Van Vlasselaer et al. 2026
+("Who wrote this?", Int J Educ Integ 22:16), which showed that GPTZero and
+Copyleaks drop from near-100% true-positive on fully-AI text to 0-30% on
+hybrid and humanised text (Turnitin to 50-60%), while the false-positive
+rate on real human prose stayed at zero for three of the four tools
+(GPTZero was the exception). A corpus that cannot
+distinguish "rewritten to look human" from "written by a human" measures
+the wrong number. The transformation axis is what lets score.py report
+underestimation as underestimation rather than as detection rate.
+
+    none         text written the way `label` says. Default when absent,
+                 because every sample added before this field existed was.
+    hybrid       parts of the text were replaced by AI-generated passages.
+                 Requires `ground_truth_ai_fraction` so the underestimation
+                 is measured against a number, not a vibe.
+    humanised    AI-generated text was rewritten to look more human. Like
+                 hybrid, requires `ground_truth_ai_fraction`.
+
 Stdlib only, 3.9+.
 """
 
+from decimal import Decimal
 import hashlib
 import json
 import os
@@ -49,6 +70,17 @@ MANIFEST_PATH = os.path.join(CORPUS_DIR, "manifest.json")
 TEXTS_DIR = os.path.join(CORPUS_DIR, "texts")
 
 LABELS = ("human", "generated")
+TRANSFORMATIONS = ("none", "hybrid", "humanised")
+
+# When the text is partly AI and partly something else, the fraction that is
+# AI is the only thing a detector's score can be compared against. Required
+# for hybrid and humanised samples, optional for the rest, and validated by
+# problems() into the closed interval [0.0, 1.0]. Recorded as a string in the
+# manifest rather than a JSON float, because JSON's floats lose precision at
+# the 16th significant digit and a hybrid sample with a real ground truth
+# (e.g. "exactly one of four sections was AI-generated") needs that digit.
+# `parse_fraction` is the one place that string becomes a float.
+GROUND_TRUTH_AI_FRACTION_RX = re.compile(r"^(?:0?\.[0-9]+|1(?:\.0+)?|0)$")
 
 # The date general-purpose chat generation became something a blogger could
 # plausibly have used. Anything captured by a web archive before this is prose
@@ -109,6 +141,20 @@ def human_provenance_kind(provenance):
     if provenance.get("archive_url") or provenance.get("source_url"):
         return "archive"
     return None
+
+
+def parse_fraction(value):
+    """The fraction as a float, or None when the string is not one.
+
+    Kept as a string in the manifest so the original precision survives a
+    JSON round-trip. The regex is stricter than `float(value)` so values
+    like "1.0e-2" or "NaN" or " 0.5 " do not get accepted: a ground-truth
+    number that quietly reads as zero is exactly the failure the field
+    exists to prevent.
+    """
+    if not isinstance(value, str) or not GROUND_TRUTH_AI_FRACTION_RX.fullmatch(value):
+        return None
+    return float(value)
 
 # Sample sizes below this produce an interval so wide it says nothing. Published
 # anyway, with the interval attached, because a wide interval is information and
@@ -275,6 +321,76 @@ def problems(manifest, registers=()):
                        % (sid, sample["register"]))
         if not re.fullmatch(r"[0-9a-f]{64}", sample["sha256"]):
             out.append("%s has a sha256 that is not a sha256" % sid)
+
+        # Transformation axis. Absent means `none`, the safe default that
+        # every pre-existing sample was added under. Anything else is checked
+        # here, before the provenance walk, because a typo on the
+        # transformation is the kind of problem the corpus exists to measure
+        # rather than to silently absorb.
+        transformation = sample.get("transformation", "none")
+        if transformation not in TRANSFORMATIONS:
+            out.append("%s has transformation %r, not one of %s"
+                       % (sid, transformation, ", ".join(TRANSFORMATIONS)))
+        elif (transformation != "none"
+              and sample["label"] == "human"):
+            # A human label cannot be humanised. The transformation axis is
+            # about adversarial inputs to the detector, and "looks human but
+            # the writer did not" is a `generated` sample by definition. A
+            # sample that says human + hybrid is a label error, not a sample.
+            out.append("%s is labeled human with transformation %r. The "
+                       "transformation axis only applies to non-pure samples: "
+                       "a text written by a person is human, regardless of "
+                       "what was done to it afterwards" % (sid, transformation))
+        elif transformation != "none":
+            # Hybrid and humanised both require the ground-truth fraction:
+            # without it, the only claim the corpus can publish is "this
+            # detector said AI on this text", which is the claim a manifest
+            # entry is supposed to ground, not to make.
+            if "ground_truth_ai_fraction" not in sample:
+                out.append("%s has transformation %r but no "
+                           "ground_truth_ai_fraction. A detector's score "
+                           "cannot be compared against unknown ground truth"
+                           % (sid, transformation))
+            else:
+                fraction = parse_fraction(sample["ground_truth_ai_fraction"])
+                if fraction is None:
+                    out.append("%s ground_truth_ai_fraction is %r, which is "
+                               "not a number in [0.0, 1.0]. Write it as a "
+                               "decimal: '0.5', '1.0', '0', never '50%%'"
+                               % (sid, sample["ground_truth_ai_fraction"]))
+                # Decimal, not the already-parsed float: a string like
+                # "0.99999999999999999999" (a legal, non-boundary value
+                # under GROUND_TRUTH_AI_FRACTION_RX) rounds through float()
+                # to exactly 1.0, and comparing `fraction` here would reject
+                # it as the boundary case it is not. Decimal reads the
+                # string exactly, the same precision it is stored as a
+                # string to keep.
+                elif Decimal(sample["ground_truth_ai_fraction"]) in (
+                        Decimal(0), Decimal(1)):
+                    # The fraction that says everything or nothing is the
+                    # signal that this should not be in the transformation
+                    # axis: it belongs in `label`. A `hybrid` sample with
+                    # zero AI in it is a human sample; a `humanised` sample
+                    # that was rewritten to nothing AI in it is also a
+                    # human sample by the time it reaches the manifest.
+                    is_one = Decimal(sample["ground_truth_ai_fraction"]) == 1
+                    out.append("%s has transformation %r but "
+                               "ground_truth_ai_fraction is %s, which makes "
+                               "the sample a plain %s sample under "
+                               "`label`. Move it there and drop the "
+                               "transformation" % (sid, transformation,
+                                                    sample["ground_truth_ai_fraction"],
+                                                    "generated" if is_one
+                                                    else "human"))
+        elif "ground_truth_ai_fraction" in sample:
+            # Pure samples by definition have no fraction to record. The
+            # only reason this can land here is a typo on `transformation`
+            # upstream, and rejecting it in problems() is what catches that
+            # before it becomes a confusing column in the score report.
+            out.append("%s has ground_truth_ai_fraction but transformation "
+                       "is %r. The fraction is only meaningful with "
+                       "transformation hybrid or humanised"
+                       % (sid, transformation))
 
         prov = sample["provenance"]
         if sample["label"] != "human":

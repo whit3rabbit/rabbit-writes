@@ -85,6 +85,9 @@ CLAUDE.local.md
 # CLAUDE.md links to, and ignoring the directory would hide it from clones.
 .claude/worktrees/
 
+# ZCode agent session state (plans and per-machine working data).
+.zcode/
+
 # Labeled-corpus texts. The manifest commits a SHA-256, a source URL, and an
 # archive URL for each sample; the prose itself stays with whoever wrote it.
 # scripts/detector-corpus/score.py --verify refetches nothing and checks hashes,

@@ -68,6 +68,45 @@ curl -L -o ./models/qwen2.5-1.5b-instruct-q4_k_m.gguf \
 
 ---
 
+## De-slop models (recommended default)
+
+`references/presets/deslop-qwen3-4b.json` is the shipped preset for the recommended default: a 4B model with the assistant habits trained out of its weights, not a model that has to be told at inference time. The local file is the preset. Copy it to `.rabbit-model` next to the document and the engine picks it up.
+
+| Model | HuggingFace | Ollama tag | Size (Q4_K_M) | When to use |
+|---|---|---|---|---|
+| **`erikkannike/qwen3-4b-deslop-v4`** *(recommended default)* | [HF](https://huggingface.co/erikkannike/qwen3-4b-deslop-v4) | `hf.co/erikkannike/qwen3-4b-deslop-v4-GGUF:Q4_K_M` | ~2.5 GB | `deslop` and `draft` modes on prose with no facts to preserve |
+| `gohumanize/gohumanize-open-humanizer-qlora` | [HF](https://huggingface.co/gohumanize/gohumanize-open-humanizer-qlora) | `hf.co/gohumanize/gohumanize-open-humanizer-qlora:Q4_K_M` | ~2.5 GB | Technical content with names/dates/paths to preserve (BERTScore 0.921, names kept 62.3%) |
+| `jialinyyzz/humanizer` | [HF](https://huggingface.co/jialinyyzz/humanizer) | (llama.cpp direct, 12B) | 7.6 GB (Q4_K_M) / 12.7 GB (Q8_0) | Frontier-quality fact-fidelity rewriter (376/420 fact-clean, 12B, fixed prompt format) |
+
+The architectural difference matters: a humanizer is a **rewriter** that takes a slop-y draft and cleans it while preserving content, and deslop-v4 is a **generative-clean** base model that does not write slop in the first place. The rabbit-writes rewrite path (one finding per request, behind `verify.py`'s fact-preservation gate) fits the humanizer shape better. Deslop-v4 fits `draft` mode, where there is no input draft to preserve.
+
+**Caveats for the recommended default**
+
+- *Invents specifics.* Studies, percentages, names, and street names appear in roughly one answer in thirty. The `verify.py` gate will block these. For technical content where a name or path must survive unchanged, use a fact-fidelity rewriter instead.
+- *Voice is flat.* Runs of short declarative sentences, personal pieces reading like diary entries. The model card says "closer to a careful junior writer than a good one." Do not use for `voice` mode: voice profiles ask for variation the training deleted.
+- *Runs long.* Length caps in prompts are routinely exceeded by 20-50%. The length band in `rewrite.py`'s gate catches it: the rewrite is rejected and the original stays.
+- *Sample size is small.* The model card documents 161 training answers on a 40-prompt held-out test. Treat the headline numbers as direction, not law.
+- *Temperature matters.* The engine default of 0.2 lands on the most-likely path, which for this model is also the blandness path. The shipped preset uses 0.7 to match the model's training sampling. Do not lower it without re-benching.
+
+### Quick start with the shipped preset
+
+```bash
+# One-time: get the GGUF and start the endpoint
+ollama run hf.co/erikkannike/qwen3-4b-deslop-v4-GGUF:Q4_K_M
+
+# Or with llama.cpp:
+llama-server -m ./models/qwen3-4b-deslop-v4-q4_k_m.gguf --port 8080 -c 4096
+
+# Then drop the preset where the engine looks:
+cp skills/rabbit-rewrites/references/presets/deslop-qwen3-4b.json .rabbit-model
+
+python3 skills/rabbit-writes/scripts/scan.py draft.md --apply-model
+```
+
+The preset carries a short system prompt (~80 tokens) instead of the engine default (~250). The slop instructions are redundant for a model whose weights already exclude them, and a long prompt only buys marginal rewrite quality in exchange for tokens competing with the passage. The override is one new `.rabbit-model` key, `system_prompt`, and validation lives in `rwlib/endpoint.py`.
+
+---
+
 ## Serving Endpoints
 
 ### 1. llama-server (llama.cpp)

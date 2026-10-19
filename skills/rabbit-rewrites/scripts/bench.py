@@ -91,6 +91,15 @@ def run_case(case, endpoint, attempts, burstiness_floor):
         # recalibration rather than a flag.
         return scan_mod.scan(chunk, register, ste="off")[0]
 
+    # Bound to the case's own register, so a case testing the direction
+    # guard (battery.json's "direction-guard-hybrid", scored under "blog")
+    # is actually scored under "blog" and not silently under whatever
+    # register verify.py might otherwise assume. A benchmark run is not the
+    # interactive rewrite path, so the extra rescan the guard costs is a
+    # measurement expense here, not a latency regression somebody pays for.
+    def validate_fn(a, b):
+        return verify_mod.validate(a, b, scan_fn=scan_fn)
+
     findings = scan_fn(text)
     units, unaddressable = rewrite_mod.plan(
         text, findings, budget_tokens=endpoint.input_budget(),
@@ -101,7 +110,7 @@ def run_case(case, endpoint, attempts, burstiness_floor):
     for unit in units:
         started = time.monotonic()
         _, record = rewrite_mod.rewrite_unit(
-            unit, endpoint, scan_fn, verify_mod.validate,
+            unit, endpoint, scan_fn, validate_fn,
             alternatives=rewrite_mod.load_alternatives(),
             attempts=attempts, injection_fn=injection.scan)
         record["seconds"] = time.monotonic() - started

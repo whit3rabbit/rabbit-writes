@@ -1264,7 +1264,7 @@ def json_payload(findings, stats, profile, exempt, voice_name, notes,
 
 
 def run_apply_safe(text, path, voice_rules, write, to_stdout=False,
-                   newline=None):
+                   newline=None, profile=None):
     """Apply the mechanical fixes, verify the result, and say what happened.
 
     The verification pass is the point. Anything this writes has to survive
@@ -1321,8 +1321,15 @@ def run_apply_safe(text, path, voice_rules, write, to_stdout=False,
     except ImportError:
         verify_mod = None
 
+    # Bound to this document's real register, not guessed at by verify.py:
+    # a register cell can exempt or relax the exact vocabulary this document
+    # is written in, so the direction guard has to see what the document
+    # actually is, not a stand-in.
+    direction_scan_fn = lambda t: scan(t, profile, ste="off")[0]
+
     if to_stdout:
-        verdict = verify_mod.validate(text, fixed) if verify_mod else None
+        verdict = (verify_mod.validate(text, fixed, scan_fn=direction_scan_fn)
+                  if verify_mod else None)
         if verdict and not verdict["ok"]:
             print("scan: verify.py rejected these edits, so nothing was "
                   "printed:", file=sys.stderr)
@@ -1354,7 +1361,8 @@ def run_apply_safe(text, path, voice_rules, write, to_stdout=False,
         print("  L%-4d %-20s not fixed: %s"
               % (record["line"], record["id"], record["note"]))
 
-    verdict = verify_mod.validate(text, fixed) if verify_mod else None
+    verdict = (verify_mod.validate(text, fixed, scan_fn=direction_scan_fn)
+              if verify_mod else None)
     if verdict and not verdict["ok"]:
         print("\nverify.py rejected these edits, so nothing was written:")
         for v in verdict["violations"]:
@@ -1538,6 +1546,14 @@ def run_apply_model(text, path, args, voice_rules, voice_fingerprint,
     allow_dashes = bool(voice_rules) and voice_mechanics(
         voice_rules, args.profile).get("em_dash") == "allow"
 
+    # validate_fn is not given a direction-guard scan_fn here: gate() (below,
+    # in rwlib/rewrite.py) already re-scans original and candidate with this
+    # same register-bound scan_fn and rejects any candidate whose total
+    # finding count does not strictly drop. That covers nearly all of what
+    # the direction guard would add on this path. The residue is a per-rule
+    # increase hidden under a dropping total, one tell added while two
+    # others were removed, and catching it would cost two more full scans
+    # per candidate.
     result = rewrite_mod.run(
         text, findings, endpoint,
         scan_fn=lambda t: scan(t, args.profile, exempt, voice_rules,
@@ -1974,7 +1990,8 @@ def main():
 
     if args.apply_safe:
         return run_apply_safe(text, args.file, voice_rules, args.write,
-                              to_stdout=args.stdout, newline=newlines)
+                              to_stdout=args.stdout, newline=newlines,
+                              profile=args.profile)
     if args.apply_model:
         return run_apply_model(text, args.file, args, voice_rules,
                                voice_fingerprint, newline=newlines)

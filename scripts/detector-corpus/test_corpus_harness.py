@@ -30,6 +30,7 @@ if HERE not in sys.path:
 
 import corpus_io  # noqa: E402
 import fetch_samples  # noqa: E402
+import score  # noqa: E402
 
 PAGE = ("<html><head><style>body{color:red}</style></head><body>"
         "<nav>Home | About</nav>"
@@ -61,6 +62,23 @@ def sample(sid="human-0001", **overrides):
             "published": "2019-03-04",
             "why_credible": "Wayback capture 2019-03-04",
             "extraction": corpus_io.EXTRACTION_AUTO,
+        },
+    }
+    entry.update(overrides)
+    return entry
+
+
+def generated_sample(sid="gen-0001", **overrides):
+    entry = {
+        "id": sid,
+        "label": "generated",
+        "register": "technical-blog",
+        "words": 20,
+        "sha256": corpus_io.digest(corpus_io.extract_text(PAGE)),
+        "provenance": {
+            "model": "claude-sonnet-4-5",
+            "prompt": "Write a 700-word blog post about distributed locking",
+            "generated": "2026-08-11",
         },
     }
     entry.update(overrides)
@@ -510,6 +528,240 @@ def test_a_github_jsonl_response_is_read_as_one_row():
               err is not None and "field" in err, str(err))
     finally:
         urllib.request.urlopen = real
+
+
+# --------------------------------------------------------------------------
+# transformation axis (Van Vlasselaer et al. 2026)
+# --------------------------------------------------------------------------
+# The corpus used to be a single binary: human or generated. The paper's
+# finding is that the meaningful question is "what fraction is AI", and the
+# interesting inputs are the adversarial ones (hybrid, humanised) where
+# detectors systematically underestimate. These tests pin the schema for
+# that second axis and pin the rejections against the failure modes that
+# would otherwise slip through: a typo on `transformation`, a fraction
+# without a sample to attach it to, a label/transformation combo that is
+# nonsense on its face.
+
+def test_a_human_sample_with_no_transformation_still_validates():
+    """Every existing sample was added before `transformation` existed, and
+    they have to keep validating. Absent means `none`, not error."""
+    issues = corpus_io.problems({"samples": [sample()]}, ("technical-blog",))
+    check("an absent transformation raises no problem", not issues, str(issues))
+
+
+def test_an_explicit_transformation_none_is_accepted():
+    """The explicit `none` is the documented default. A reader who has to
+    guess what absence means gets it wrong, and a writer who prefers the
+    explicit form should not be punished."""
+    entry = sample(transformation="none")
+    issues = corpus_io.problems({"samples": [entry]}, ("technical-blog",))
+    check("transformation=none raises no problem", not issues, str(issues))
+
+
+def test_an_unknown_transformation_value_is_rejected():
+    """`hybridised`, `humanized` (US spelling), `paraphrased`: all are
+    plausibly-named categories that are not in the paper's protocol. The
+    schema is the place they get rejected, not the score report."""
+    entry = sample(transformation="hybridised")
+    issues = corpus_io.problems({"samples": [entry]}, ("technical-blog",))
+    check("an unknown transformation value is rejected",
+          any("transformation" in i and "hybridised" in i for i in issues),
+          str(issues))
+
+
+def test_a_human_label_cannot_carry_a_transformation():
+    """A human-written text cannot be humanised; the transformation axis
+    applies only to adversarial inputs. A `human + hybrid` row is a label
+    error, and a sample that says human + humanised is the failure mode
+    the paper's false-positive numbers are trying to keep at zero."""
+    for t in ("hybrid", "humanised"):
+        entry = sample(transformation=t,
+                       ground_truth_ai_fraction="0.5")
+        issues = corpus_io.problems({"samples": [entry]}, ("technical-blog",))
+        check("a human label with transformation %r is rejected" % t,
+              any("transformation" in i and "labeled human" in i
+                  for i in issues),
+              str(issues))
+
+
+def test_hybrid_without_ground_truth_fraction_is_rejected():
+    """The whole point of the transformation axis is to compare a detector's
+    score against a known fraction. A hybrid sample without the fraction is
+    the same evidence a generated sample is, and lands in the same bucket."""
+    entry = generated_sample(transformation="hybrid")
+    issues = corpus_io.problems({"samples": [entry]}, ("technical-blog",))
+    check("a hybrid sample without ground_truth_ai_fraction is rejected",
+          any("ground_truth_ai_fraction" in i for i in issues), str(issues))
+
+
+def test_humanised_without_ground_truth_fraction_is_rejected():
+    """Same rejection as hybrid, for the other adversarial shape. The paper
+    uses a 'humanising prompt' to take AI text and make it look student-like;
+    the only number that lets us score a detector on the result is the
+    fraction that was AI to begin with."""
+    entry = generated_sample(transformation="humanised")
+    issues = corpus_io.problems({"samples": [entry]}, ("technical-blog",))
+    check("a humanised sample without ground_truth_ai_fraction is rejected",
+          any("ground_truth_ai_fraction" in i for i in issues), str(issues))
+
+
+def test_a_fraction_in_a_valid_shape_is_accepted():
+    """Strings, not floats, in the manifest: precision survives a JSON
+    round-trip. The regex is the contract. Boundary values 0 and 1 are
+    rejected by a separate check (the boundary tests below), so this
+    one stays in (0, 1)."""
+    for value in ("0.5", "0.473", "0.001", "0.999", "0.4375"):
+        entry = generated_sample(transformation="hybrid",
+                                 ground_truth_ai_fraction=value)
+        issues = corpus_io.problems({"samples": [entry]}, ("technical-blog",))
+        check("fraction %r is accepted" % value, not issues, str(issues))
+
+
+def test_a_malformed_fraction_is_rejected():
+    """A fraction that quietly reads as zero is the failure the field
+    exists to prevent. `50%`, `1.0e-2`, `NaN`, ` 0.5`, and trailing
+    whitespace all read as a number through `float()` but not as a fraction
+    through this regex."""
+    for value in ("50%", "1.0e-2", "NaN", " 0.5", "0.5 ", "1.5", "-0.1",
+                  "abc", "0,5", ""):
+        entry = generated_sample(transformation="hybrid",
+                                 ground_truth_ai_fraction=value)
+        issues = corpus_io.problems({"samples": [entry]}, ("technical-blog",))
+        check("fraction %r is rejected" % value,
+              any("ground_truth_ai_fraction" in i for i in issues), str(issues))
+
+
+def test_a_fraction_of_one_with_a_transformation_is_rejected():
+    """A `hybrid` sample at fraction 1.0 is just a generated sample;
+    `humanised` at 1.0 is the same. The schema refuses the redundant
+    label rather than letting it skew the report."""
+    for t in ("hybrid", "humanised"):
+        entry = generated_sample(transformation=t,
+                                 ground_truth_ai_fraction="1.0")
+        issues = corpus_io.problems({"samples": [entry]}, ("technical-blog",))
+        # Checks the disposition word too, not just "1.0": a substring match
+        # on the fraction alone would still pass if the disposition logic
+        # were flipped and the message named "human" instead of "generated".
+        check("transformation %r at fraction 1.0 is rejected" % t,
+              any("ground_truth_ai_fraction" in i and "1.0" in i
+                  and "plain generated sample" in i
+                  for i in issues),
+              str(issues))
+
+
+def test_a_fraction_of_zero_with_a_transformation_is_rejected():
+    """The other end: a hybrid sample with no AI in it is a human sample.
+    A humanised sample rewritten to nothing AI is also a human sample by
+    the time it reaches the manifest. The schema catches both."""
+    for t in ("hybrid", "humanised"):
+        entry = generated_sample(transformation=t,
+                                 ground_truth_ai_fraction="0")
+        issues = corpus_io.problems({"samples": [entry]}, ("technical-blog",))
+        # Checks "plain human sample" rather than a bare "0": the sample id
+        # this fixture defaults to is "gen-0001", which contains a "0" of
+        # its own and would satisfy a substring check on "0" regardless of
+        # what the message actually says about the fraction.
+        check("transformation %r at fraction 0 is rejected" % t,
+              any("ground_truth_ai_fraction" in i
+                  and "plain human sample" in i
+                  for i in issues),
+              str(issues))
+
+
+def test_a_fraction_without_a_transformation_is_rejected():
+    """Pure samples by definition have no fraction to record. Catching the
+    typo at validation stops it becoming a confusing column in the score
+    report."""
+    entry = generated_sample(ground_truth_ai_fraction="0.5")
+    issues = corpus_io.problems({"samples": [entry]}, ("technical-blog",))
+    check("a fraction on a pure sample is rejected",
+          any("ground_truth_ai_fraction" in i and "transformation" in i
+              for i in issues),
+          str(issues))
+
+
+def test_parse_fraction_round_trips_a_decimal_string():
+    """The whole reason the fraction is stored as a string. JSON's float
+    type drops precision past the 16th significant digit, and a hybrid
+    sample with a real ground truth (e.g. 'exactly one of four sections
+    was AI-generated' -> 0.4375 to four places, 0.43749999... in float)
+    needs the digit."""
+    check("an exact decimal parses",
+          corpus_io.parse_fraction("0.4375") == 0.4375,
+          str(corpus_io.parse_fraction("0.4375")))
+    check("0 parses to 0.0",
+          corpus_io.parse_fraction("0") == 0.0,
+          str(corpus_io.parse_fraction("0")))
+    check("1.0 parses to 1.0",
+          corpus_io.parse_fraction("1.0") == 1.0,
+          str(corpus_io.parse_fraction("1.0")))
+
+
+def test_parse_fraction_rejects_a_non_string():
+    """JSON happily holds a number. A manifest that came back from a
+    different tool with the field as a float would otherwise parse
+    correctly and silently lose the precision the string was guarding."""
+    for bad in (0.5, 1, None, True, ["0.5"]):
+        check("rejects %r" % (bad,),
+              corpus_io.parse_fraction(bad) is None,
+              str(corpus_io.parse_fraction(bad)))
+
+
+def test_a_fraction_that_floats_to_one_is_not_treated_as_the_boundary():
+    """`float("0.99999999999999999999")` rounds to exactly 1.0 (IEEE-754),
+    but the string is a legal, non-boundary value under
+    GROUND_TRUTH_AI_FRACTION_RX. The boundary check has to read the string
+    exactly (Decimal), not the float parse_fraction() already lost the
+    precision on, or a hybrid sample authored a hair below 1.0 gets
+    rejected as if it were the redundant fraction=1.0 case."""
+    entry = generated_sample(transformation="hybrid",
+                             ground_truth_ai_fraction="0.99999999999999999999")
+    issues = corpus_io.problems({"samples": [entry]}, ("technical-blog",))
+    check("a value that only floats to 1.0 is accepted, not rejected as a "
+          "boundary", not issues, str(issues))
+
+
+def test_by_transformation_reports_flagged_rate_and_mean_ground_truth():
+    """The whole point of the transformation axis: a hybrid/humanised
+    sample carries a ground-truth AI fraction, and the report has to use
+    it, not just repeat the same binary flagged count the label axis
+    already gets. Two samples, one the engine flags and one it does not,
+    average to a mean ground truth of 0.5 regardless of which one fired."""
+    directory = tempfile.mkdtemp(prefix="rabbit-corpus-")
+    real_texts_dir = corpus_io.TEXTS_DIR
+    corpus_io.TEXTS_DIR = directory
+    try:
+        flagged_text = ("That's a great question about the rollout that "
+                        "happened on 14 March, and here is the answer you "
+                        "were looking for.\n")
+        clean_text = ("The cluster was retired on a Tuesday. Nobody "
+                      "outside the team noticed, which is the outcome "
+                      "you want.\n")
+        with open(os.path.join(directory, "hybrid-0001.txt"), "w",
+                  encoding="utf-8") as fh:
+            fh.write(flagged_text)
+        with open(os.path.join(directory, "hybrid-0002.txt"), "w",
+                  encoding="utf-8") as fh:
+            fh.write(clean_text)
+        samples = [
+            generated_sample(sid="hybrid-0001", transformation="hybrid",
+                             ground_truth_ai_fraction="0.8",
+                             sha256=corpus_io.digest(flagged_text)),
+            generated_sample(sid="hybrid-0002", transformation="hybrid",
+                             ground_truth_ai_fraction="0.2",
+                             sha256=corpus_io.digest(clean_text)),
+        ]
+        out = score.by_transformation(samples, "P0")
+        row = out["hybrid"]["generated"]
+        check("both hybrid samples are counted", row["n"] == 2, str(row))
+        check("only the one carrying a P0 tell is counted flagged",
+              row["flagged"] == 1, str(row))
+        check("the mean ground truth is the average of the two fractions",
+              row["mean_ground_truth"] is not None
+              and abs(row["mean_ground_truth"] - 0.5) < 1e-9, str(row))
+    finally:
+        corpus_io.TEXTS_DIR = real_texts_dir
+        shutil.rmtree(directory, ignore_errors=True)
 
 
 # --------------------------------------------------------------------------

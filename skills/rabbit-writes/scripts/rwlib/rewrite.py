@@ -614,6 +614,14 @@ def rewrite_unit(unit, endpoint, scan_fn, validate_fn, alternatives=None,
     setting is a wasted call rather than a second chance.
     """
     complete = complete or endpoint.complete
+    # An endpoint may carry its own system prompt. A model trained to ignore
+    # the slop instructions (assistant habits burned out of the weights, like
+    # erikkannike/qwen3-4b-deslop-v4) does not need a long prompt telling it
+    # not to use an em dash, and a long prompt only buys marginal rewrite
+    # quality in exchange for tokens competing with the passage. The default
+    # `SYSTEM_PROMPT` is the fallback when nothing is set, so existing configs
+    # do not change.
+    system_prompt = getattr(endpoint, "system_prompt", None) or SYSTEM_PROMPT
     record = {"kind": unit["kind"], "start": unit["start"], "end": unit["end"],
               "ids": sorted({f["id"] for f in unit["findings"]}),
               "before": unit["text"], "after": None, "attempts": [],
@@ -623,7 +631,7 @@ def rewrite_unit(unit, endpoint, scan_fn, validate_fn, alternatives=None,
         prompt = user_prompt(unit, alternatives,
                              context=unit.get("context", ""), reason=reason)
         try:
-            raw = complete(SYSTEM_PROMPT, prompt,
+            raw = complete(system_prompt, prompt,
                            temperature=endpoint.temperature + 0.15 * attempt)
         except Truncated as exc:
             # A higher temperature does not buy more output tokens, so the same
