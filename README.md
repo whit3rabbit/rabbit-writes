@@ -29,24 +29,67 @@ The voice is data. Swap it, edit it, blend two of them, or write your own from a
 - **rabbit-agents-md**: audits and restructures AGENTS.md and memory files, named failure modes and a disposition plan instead of grades, with moved depth going to `.agents/docs/`.
 - **voice-setup**: builds, measures, edits, blends, or switches voice profiles.
 
+The companion [rabbit-skills](https://github.com/whit3rabbit/rabbit-skills) suite is also in this marketplace: tools to author, scaffold, and audit agent skills across 30 harnesses, and lint Claude Code and Codex plugins. Install it with `claude plugin install rabbit-skills`.
+
 
 ## Install
 
 Each host reads its own manifest set under the same repo root. Claude Code reads `.claude-plugin/`. Codex reads `.agents/plugins/marketplace.json` for the marketplace and `.codex-plugin/plugin.json` for the plugin, so the same repo installs as a plugin in both. `scripts/validate.py` keeps the three in sync.
 
-**Claude Code**, in a session:
+**Claude Code (recommended):**
+
+```bash
+claude plugin marketplace add whit3rabbit/rabbit-writes
+claude plugin install rabbit-writes
+```
+
+Or inside an active session:
 
 ```
 /plugin marketplace add whit3rabbit/rabbit-writes
 /plugin install rabbit-writes@rabbit-writes
 ```
 
-**Codex**, from a shell:
+**Codex:** add the marketplace and install via the CLI or the Plugins Directory in the ChatGPT desktop app:
 
 ```bash
 codex plugin marketplace add whit3rabbit/rabbit-writes
 codex plugin add rabbit-writes@rabbit-writes
 ```
+
+**Pi:** install as a package directly from git. The repo's root `skills/` directory matches Pi's package layout:
+
+```bash
+pi install git:github.com/whit3rabbit/rabbit-writes@main
+```
+
+**Hermes:** install through the skills hub or copy into the Hermes-native paths:
+
+```bash
+hermes skills install whit3rabbit/rabbit-writes/rabbit-writes
+hermes skills install whit3rabbit/rabbit-writes/rabbit-agents-md
+```
+
+Copy route: `.hermes/skills/` for project scope, `~/.hermes/skills/` for global. Run `hermes skills trust` inside the repo so project skills load.
+
+**OpenCode and agent harnesses:** discovers skills in `.agents/skills/`:
+
+```bash
+git clone https://github.com/whit3rabbit/rabbit-writes.git
+mkdir -p .agents/skills
+for s in rabbit-writes voice-setup rabbit-readme-improver rabbit-reads rabbit-rewrites rabbit-agents-md; do
+  ln -s "$PWD/rabbit-writes/skills/$s" .agents/skills/$s
+done
+```
+
+Copy into `~/.agents/skills/` instead for all-user scope. OpenCode can also register the clone without copying:
+
+```jsonc
+// opencode.jsonc
+{ "skills": ["/path/to/rabbit-writes/skills"] }
+```
+
+Symlink all six. They call each other: `rabbit-readme-improver` runs the `rabbit-writes` scanner against the active voice, and both read the profiles under `rabbit-writes/voices/`. `scripts/readme_check.py` resolves its siblings by walking up from its own path, so that layout works. What you lose without the repository root is `docs/`, which sits outside every skill folder, though `references/patterns.md` carries the same numbers.
 
 In Claude Code, `/reload-plugins` applies the install without a restart. In Codex, restart. Then confirm the six skills loaded: `claude plugin list | grep rabbit-writes`, or `/skills` in Codex.
 
@@ -54,9 +97,9 @@ Python 3.9+ with the standard library, and only if you want the scripts. Nothing
 
 
 <details>
-<summary><b>Scopes, the shell equivalents, updating, removing</b></summary>
+<summary><b>Scopes, updating, removing</b></summary>
 
-The Claude Code CLI does what the slash commands do, and takes `--scope user` (the default), `project`, or `local`:
+The Claude Code CLI takes `--scope user` (the default), `project`, or `local`:
 
 ```bash
 claude plugin marketplace add https://github.com/whit3rabbit/rabbit-writes
@@ -131,25 +174,6 @@ The `.claude-plugin/` manifests come along with it, so that loads as `rabbit-wri
 
 </details>
 
-<details>
-<summary><b>Codex without the plugin, as loose skills</b></summary>
-
-Codex scans `~/.agents/skills/` for user-level skills and `.agents/skills/` at a repo root for project-level ones, and it follows symlinks:
-
-```bash
-git clone https://github.com/whit3rabbit/rabbit-writes
-cd rabbit-writes
-mkdir -p ~/.agents/skills
-for s in rabbit-writes voice-setup rabbit-readme-improver rabbit-reads rabbit-rewrites rabbit-agents-md; do
-  ln -s "$PWD/skills/$s" ~/.agents/skills/$s
-done
-```
-
-Symlink all six. They call each other: `rabbit-readme-improver` runs the `rabbit-writes` scanner against the active voice, and both read the profiles under `rabbit-writes/voices/`. `scripts/readme_check.py` resolves its siblings by walking up from its own path, so that layout works.
-
-What you lose is `docs/`, which sits at the repo root outside every skill folder. The study behind `rabbit-readme-improver` is then only in the clone. Nothing breaks, `references/patterns.md` carries the same numbers.
-
-</details>
 
 <details>
 <summary><b>claude.ai, as standalone skill uploads</b></summary>

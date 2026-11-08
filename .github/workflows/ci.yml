@@ -35,14 +35,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 3.9 is the floor. Python 3.9 has no builds for Ubuntu 26.04 (the
-        # runner image behind ubuntu-latest since late 2026), so testing the
-        # claim on Linux costs a pinned ubuntu-24.04 runner entry.
-        python: ["3.10", "3.11", "3.12", "3.13"]
-        os: [ubuntu-latest]
+        # 3.9 is the floor. Python 3.9 through 3.13 are all supported on
+        # ubuntu-24.04. Pinned to ubuntu-24.04 so the Linux matrix runs in a
+        # consistent environment without Ubuntu 26 migration notices or missing
+        # 3.9 prebuilts.
+        python: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+        os: [ubuntu-24.04]
         include:
-          - python: "3.9"
-            os: ubuntu-24.04
           # One Windows entry, for the CRLF write-back path in
           # `scan.py --apply-safe --write`. That code exists specifically for
           # files with Windows line endings and was tested only by constructing
@@ -58,9 +57,9 @@ jobs:
             os: macos-latest
     name: python ${{ matrix.python }} on ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
 
