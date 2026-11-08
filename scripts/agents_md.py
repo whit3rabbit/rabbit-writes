@@ -8,7 +8,7 @@ Codex reads AGENTS.md and never CLAUDE.md, and it does not process CLAUDE.md's
 `@path` imports, so the instructions have to exist twice. A hand-maintained
 second copy drifts the way every copied instruction file here has: this repo's
 own AGENTS.md once shipped a case-insensitive claude-to-Codex replacement that
-renamed the `rabbit-claude-md` skill, the `.claude-plugin/` directory, and the
+renamed the `rabbit-agents-md` skill, the `.claude-plugin/` directory, and the
 `.claude/docs/` imports into paths that do not exist. The file is generated
 instead: edit CLAUDE.md, run this script, and `scripts/validate.py` fails when
 AGENTS.md no longer matches the render.

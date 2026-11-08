@@ -1,6 +1,14 @@
-# Criteria: what a memory file (CLAUDE.md / AGENTS.md) earns its lines with
+# Criteria: what an AGENTS.md / CLAUDE.md earns its lines with
 
 No grades. A score out of 100 tells nobody what to cut, and a letter tells them even less. Every judgment here resolves to a named failure mode with evidence, and every piece of content gets one of eight dispositions. The mechanical half of these checks lives in `scripts/claude_check.py`. This file is the judgment half.
+
+## Contents
+
+- [What the file is for](#what-the-file-is-for)
+- [Include and exclude](#include-and-exclude)
+- [The failure modes](#the-failure-modes)
+- [The eight dispositions](#the-eight-dispositions)
+- [Emphasis, when it is earned](#emphasis-when-it-is-earned)
 
 ## What the file is for
 
@@ -12,8 +20,8 @@ The universal tie-breaker is the removal test: **would deleting this line cause 
 
 | Include | Exclude |
 |---|---|
-| Commands Claude cannot guess, with a one-line purpose each | Anything readable straight out of the code |
-| Testing instructions and the preferred runner | Standard language conventions Claude already knows |
+| Commands the agent cannot guess, with a one-line purpose each | Anything readable straight out of the code |
+| Testing instructions and the preferred runner | Standard language conventions the agent already knows |
 | Code style rules that differ from defaults | Long explanations or tutorials (link to docs instead) |
 | Repository etiquette (branch naming, PR conventions) | File-by-file descriptions of the codebase |
 | Architectural decisions specific to this project | Information that changes frequently |

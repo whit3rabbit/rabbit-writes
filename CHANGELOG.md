@@ -15,7 +15,7 @@ The seventh puts a voice in force between invocations, through the two host
 features that reach every turn rather than only the ones somebody asked for.
 The 100-repo corpus regression, the calibration fixtures, and every published
 self-scan number were re-run after all seven. An eighth pass adds a sixth
-skill, `rabbit-claude-md`, for CLAUDE.md and AGENTS.md memory files without touching the engine. A ninth pass ships the Claude-vocabulary work: a research pipeline over the load-bearing pull-request corpus, the `load-bearing` carve-out as a real pattern, and four corpus-calibrated tier-2 words, taking the lexicon to version 7.
+skill, `rabbit-agents-md`, for AGENTS.md and memory files without touching the engine. A ninth pass ships the Claude-vocabulary work: a research pipeline over the load-bearing pull-request corpus, the `load-bearing` carve-out as a real pattern, and four corpus-calibrated tier-2 words, taking the lexicon to version 7.
 
 A tenth pass gives the voice a third host event, cleaning a commit or PR message before the shell ever runs it.
 
@@ -84,7 +84,7 @@ A tenth pass gives the voice a third host event, cleaning a commit or PR message
   nineteenth pass carries the regenerated tables, including drift from the
   doc edits in 16b0ce0 that the eighteenth pass predated.
 
-### rabbit-claude-md: a sixth skill, for CLAUDE.md and AGENTS.md files
+### rabbit-agents-md: a sixth skill, for AGENTS.md and memory files
 
 - Audits and restructures the memory files AI agent harnesses (Claude Code, OpenAI Codex) load every session.
   Supports `CLAUDE.md`, `CLAUDE.local.md`, `.claude.md`, and `AGENTS.md`, `AGENTS.override.md`, `.agents.md`.

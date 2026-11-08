@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-claude_check.py - the mechanical layer of the rabbit-claude-md skill.
+claude_check.py - the mechanical layer of the rabbit-agents-md skill.
 
 Audits CLAUDE.md and AGENTS.md files: the memory files agent harnesses (Claude
 Code, Codex, etc.) load at the start of every session. A root memory file is a
@@ -808,46 +808,63 @@ def dual_harness_findings(files):
 # discovery
 # ---------------------------------------------------------------------------
 
-# The spellings people actually write to ignore .claude or its docs.
+# The spellings people actually write to ignore .agents or .claude or their docs.
 # Deliberately an exact set rather than a gitignore engine: a miss here
 # costs one unnoticed warning, and a wildcard engine costs false alarms.
-_CLAUDE_IGNORE_PATTERNS = {
-    ".claude", ".claude/", "/.claude", "/.claude/",
-    ".claude/*", ".claude/**",
-    ".claude/docs", ".claude/docs/", "/.claude/docs", "/.claude/docs/",
+_DOCS_IGNORE_PATTERNS = {
+    ".claude": {
+        ".claude", ".claude/", "/.claude", "/.claude/",
+        ".claude/*", ".claude/**",
+        ".claude/docs", ".claude/docs/", "/.claude/docs", "/.claude/docs/",
+    },
+    ".agents": {
+        ".agents", ".agents/", "/.agents", "/.agents/",
+        ".agents/*", ".agents/**",
+        ".agents/docs", ".agents/docs/", "/.agents/docs", "/.agents/docs/",
+    },
 }
 
 
-def claude_docs_ignored(repo_root):
-    """True when the repo's .gitignore hides .claude/docs from a clone."""
+def docs_prefix_ignored(repo_root, base_dir):
+    """True when the repo's .gitignore hides base_dir/docs from a clone."""
     try:
         with open(os.path.join(repo_root, ".gitignore"),
                   encoding="utf-8") as fh:
             lines = {line.strip() for line in fh}
     except OSError:
         return False
-    return bool(lines & _CLAUDE_IGNORE_PATTERNS)
+    negation = "!%s/docs" % base_dir
+    if any(l.startswith(negation) for l in lines):
+        return False
+    patterns = _DOCS_IGNORE_PATTERNS.get(base_dir, set())
+    return bool(lines & patterns)
+
+
+def claude_docs_ignored(repo_root):
+    """True when the repo's .gitignore hides .claude/docs from a clone."""
+    return docs_prefix_ignored(repo_root, ".claude")
 
 
 def check_docs_ignored(raw, repo_root, findings):
-    """A memory file pointing into a .claude/docs a clone never receives.
+    """A memory file pointing into .agents/docs or .claude/docs a clone never receives.
 
-    The restructure playbook moves depth to .claude/docs/, and a .gitignore
-    that hides .claude turns every one of those links dead for anyone else
-    who clones the repository. Local reads keep working, which is exactly
-    why nobody notices.
+    The restructure playbook moves depth to .agents/docs/ (or .claude/docs/),
+    and a .gitignore that hides the directory turns every one of those links dead
+    for anyone else who clones the repository. Local reads keep working, which
+    is exactly why nobody notices.
     """
-    if ".claude/docs" not in raw or not claude_docs_ignored(repo_root):
-        return
-    line = next((i for i, l in enumerate(raw.splitlines(), start=1)
-                 if ".claude/docs" in l), 1)
-    findings.append(finding(
-        "claudemd-docs-ignored", ".claude/docs is gitignored", "P1", line,
-        "This file points into .claude/docs while .gitignore hides .claude "
-        "from the repository, so collaborators cloning it never receive "
-        "those files and every link is dead for them. Track the docs (a "
-        "negation such as !.claude/docs/ works) or move them to a tracked "
-        "home."))
+    for base_dir in (".agents", ".claude"):
+        target_path = "%s/docs" % base_dir
+        if target_path in raw and docs_prefix_ignored(repo_root, base_dir):
+            line = next((i for i, l in enumerate(raw.splitlines(), start=1)
+                         if target_path in l), 1)
+            findings.append(finding(
+                "claudemd-docs-ignored", "%s is gitignored" % target_path, "P1", line,
+                "This file points into %s while .gitignore hides %s "
+                "from the repository, so collaborators cloning it never receive "
+                "those files and every link is dead for them. Track the docs (a "
+                "negation such as !%s/ works) or move them to a tracked "
+                "home." % (target_path, base_dir, target_path)))
 
 
 def find_repo_root(start, max_up=8):
@@ -1023,7 +1040,7 @@ PRIORITY_TITLES = {"P0": "P0  blocks: evidence of concealed or planted text",
                    "P1": "P1  clear defect in the memory file",
                    "P2": "P2  polish, and evidence for the judgment pass"}
 BAND_TITLES = {"safety": "  safety (concealed text, or text aimed at an agent)",
-               "structure": "  structure and format (rabbit-claude-md)",
+               "structure": "  structure and format (rabbit-agents-md)",
                "voice": "  voice (this writer's own rules)",
                "fingerprint": "  fingerprints (evidence about production)",
                "craft": "  craft (bad writing regardless of author)"}
@@ -1139,10 +1156,10 @@ def main():
         # in both a CLAUDE.md and an AGENTS.md is exactly the case
         # dual_harness_findings exists to catch, and auditing only one
         # family would hide the other file entirely. Deduped by realpath
-        # first, CLAUDE spellings before AGENTS spellings, so a symlinked
-        # pair is one report under the CLAUDE.md name rather than the same
+        # first, AGENTS spellings before CLAUDE spellings, so a symlinked
+        # pair is one report under the canonical AGENTS.md name rather than the same
         # content audited twice under two names.
-        raw_files = discover(target, CLAUDE_NAMES) + discover(target, AGENT_NAMES)
+        raw_files = discover(target, AGENT_NAMES) + discover(target, CLAUDE_NAMES)
         seen_real, files = set(), []
         for f in raw_files:
             real = os.path.realpath(f)

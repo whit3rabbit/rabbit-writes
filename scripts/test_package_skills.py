@@ -327,7 +327,7 @@ def test_readme_check_runs_and_finds_its_voices_dir():
 
 
 def test_claude_check_runs_standalone_and_flags_a_dead_path():
-    """The rabbit-claude-md zip's checker must resolve its vendored engine and
+    """The rabbit-agents-md zip's checker must resolve its vendored engine and
     still see the tree around the file: a dead fenced path needs both."""
     ensure_built()
     proj = os.path.join(WORK, "claude-project")
@@ -337,7 +337,7 @@ def test_claude_check_runs_standalone_and_flags_a_dead_path():
     # -B, because this test sorts alphabetically before the zip-vs-folder
     # comparison and a bytecode cache written into the extracted tree reads
     # there as files the folder build dropped.
-    r = run(["-B", installed("rabbit-claude-md", "scripts", "claude_check.py"),
+    r = run(["-B", installed("rabbit-agents-md", "scripts", "claude_check.py"),
              "CLAUDE.md", "--json", "--no-voice"], cwd=proj)
     payload = json.loads(r.stdout or "{}")
     found = [f["id"] for e in payload.get("files", [])

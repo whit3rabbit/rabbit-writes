@@ -1,22 +1,22 @@
-# rabbit-claude-md
+# rabbit-agents-md
 
-Skill for auditing and restructuring CLAUDE.md and AGENTS.md files: named failure modes and a disposition plan instead of grades, with moves to `.claude/docs/` and per-module memory files.
+Skill for auditing and restructuring AGENTS.md and memory files: named failure modes and a disposition plan instead of grades, with moves to `.agents/docs/` and per-module memory files.
 
 ## Commands
 
 ```bash
-# Audit one file, or sweep a tree for every CLAUDE.md / AGENTS.md spelling (both families together)
-python3 skills/rabbit-claude-md/scripts/claude_check.py CLAUDE.md
-python3 skills/rabbit-claude-md/scripts/claude_check.py . --json
+# Audit one file, or sweep a tree for every AGENTS.md / CLAUDE.md spelling (both families together)
+python3 skills/rabbit-agents-md/scripts/claude_check.py AGENTS.md
+python3 skills/rabbit-agents-md/scripts/claude_check.py . --json
 
-# Fold ~/.claude/CLAUDE.md and ~/.codex/AGENTS.md into the duplicate check, read-only
-python3 skills/rabbit-claude-md/scripts/claude_check.py . --global
+# Fold ~/.codex/AGENTS.md and ~/.claude/CLAUDE.md into the duplicate check, read-only
+python3 skills/rabbit-agents-md/scripts/claude_check.py . --global
 
 # Gate: exit 1 on any unsuppressed P0 (safety band only, by design)
-python3 skills/rabbit-claude-md/scripts/claude_check.py CLAUDE.md --check
+python3 skills/rabbit-agents-md/scripts/claude_check.py AGENTS.md --check
 
 # Run the skill test suite
-python3 skills/rabbit-claude-md/tests/run.py
+python3 skills/rabbit-agents-md/tests/run.py
 ```
 
 ## Structure
@@ -36,4 +36,4 @@ python3 skills/rabbit-claude-md/tests/run.py
 - **The size check has two independent axes.** `claudemd-oversize` reads non-blank line count, `claudemd-char-budget` reads raw character count against the ~40,000-character ceiling commonly recommended for a memory file. Neither implies the other: a handful of very long lines can cross the character budget while staying well under the line-count bands, and terse short lines can do the reverse. `claudemd-import-cost` is a third, separate axis again: the file's own size on either measure can pass while what an `@import` pulls in transitively (bounded by `IMPORT_HOP_LIMIT` hops, cycle-safe) does not.
 - **`map_coverage_note`, `harness_inventory_note`, and `git_currency_note` only run for the root memory file**, gated on `file_dir == repo_root` and the canonical `CLAUDE.md`/`AGENTS.md` basename, not a local override or a nested module's file. `git_currency_note` also needs a real git repository to say anything. The bare `.git` marker the other checks tolerate is not enough for it, so a Tree test fixture needs an actual `git init` and commit to exercise it.
 - **`dual_harness_findings` runs once per sweep, not per file.** It compares every same-directory `CLAUDE.md`/`AGENTS.md` pair. Results get injected into each file's list after `check_claude_file` returns, then re-sorted rather than relying on the internal sort.
-- A directory sweep dedupes the discovered file list by realpath before sorting, CLAUDE spellings ahead of AGENTS spellings. A symlinked pair is one report under the CLAUDE.md name, not the same content audited twice under two names.
+- A directory sweep dedupes the discovered file list by realpath before sorting, AGENTS spellings ahead of CLAUDE spellings. A symlinked pair is one report under the AGENTS.md name, not the same content audited twice under two names.

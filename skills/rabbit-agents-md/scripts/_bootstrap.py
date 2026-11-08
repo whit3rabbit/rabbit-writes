@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Bootstrap path setup and the rwlib import for rabbit-claude-md scripts.
+Bootstrap path setup and the rwlib import for rabbit-agents-md scripts.
 
 Resolves the sibling engine skill `rabbit-writes` by walking up from this
 file's own path rather than by arithmetic on the layout, so the skill

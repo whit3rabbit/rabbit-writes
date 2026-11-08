@@ -1,16 +1,16 @@
 ---
 name: rabbit-rewrites
-description: Rewrite the prose the engine flagged using a small local model over an OpenAI-compatible endpoint, instead of spending a frontier model on it. Use when the user wants to de-slop or humanize a draft offline, on a Raspberry Pi, in CI, or in a pre-commit hook, mentions llama.cpp, llama-server, Ollama, LM Studio, vLLM, or OpenRouter for writing work, asks which local model is good enough to clean up their writing, wants rewriting that costs no API tokens, or asks to benchmark or compare models on a rewriting task. Covers endpoint setup, planning what would be sent, applying gated rewrites in place, and measuring a model's pass rate.
+description: Rewrite engine-flagged prose using a small local model over an OpenAI-compatible endpoint rather than spending frontier tokens. Use when de-slopping drafts offline, running on llama.cpp, Ollama, or LM Studio, or benchmarking local models against the rewrite gate.
 license: MIT
 metadata:
-  version: "0.6.0"
+  version: "0.7.0"
 ---
 
 # Model-backed rewriting
 
 Detection in this plugin needs no model. `scan.py` is pure Python and runs on a Pi today. Rewriting is the part that needs one, and this is the path that uses a small local model for it rather than a frontier model.
 
-**Paths.** `${CLAUDE_PLUGIN_ROOT}/skills/` means the directory holding this skill and its siblings (`rabbit-writes`, `voice-setup`, `rabbit-readme-improver`, `rabbit-reads`, `rabbit-rewrites`, `rabbit-claude-md`). Claude Code expands the variable. On a host that doesn't, such as Codex, resolve it that way by hand.
+**Paths.** `${CLAUDE_PLUGIN_ROOT}/skills/` means the directory holding this skill and its siblings (`rabbit-writes`, `voice-setup`, `rabbit-readme-improver`, `rabbit-reads`, `rabbit-rewrites`, `rabbit-agents-md`). Claude Code expands the variable. On a host that doesn't, such as Codex, resolve it that way by hand.
 
 The design rests on three core principles: targeted chunking, persistent settings reuse, and gated execution.
 
@@ -98,7 +98,7 @@ You are a copy editor. You rewrite one short passage at a time into clear, natur
 
 Remove these machine-writing characteristics:
 - Weird subject and verb combinations, and roundabout pseudo-epiphanies.
-- Objects performing action verbs (keep actions for humans, groups, or agents; avoid phrases like "this file carries..." or "the module names...").
+- Objects performing action verbs (keep actions for humans, groups, or agents, and avoid phrases like "this file carries..." or "the module names...").
 - Self-praise, AI hedges, and conversational padding.
 - Distracting beats and unnecessary complexity.
 
@@ -114,7 +114,7 @@ Absolute rules:
 
 ### Style presets
 - **Default (Plain Language)**: Everyday vocabulary, active verbs, concise sentences.
-- **TL;DR**: Short summary retaining every key fact, cutting length by half.
+- **TLDR**: Short summary retaining every key fact, cutting length by half.
 - **5-Year-Old (5y)**: Maximum simplicity, short conversational phrasing.
 
 **Thinking / reasoning tokens:** Disabled by default (`"disable_thinking": true`, sending `reasoning_effort: "none"` and `enable_thinking: false`). Reasoning blocks consume the output token budget before the model emits the rewrite.

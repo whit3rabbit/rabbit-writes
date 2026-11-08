@@ -48,7 +48,7 @@ class Tree(object):
     """
 
     def __init__(self, files, git=True):
-        self.path = tempfile.mkdtemp(prefix="rabbit-claude-md-")
+        self.path = tempfile.mkdtemp(prefix="rabbit-agents-md-")
         if git:
             os.mkdir(os.path.join(self.path, ".git"))
         for rel, body in files.items():

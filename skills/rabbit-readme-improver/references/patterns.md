@@ -2,6 +2,16 @@
 
 Backing data for `SKILL.md`. Every number here is from `${CLAUDE_PLUGIN_ROOT}/docs/README_WRITEUP.md`, computed across 100 real READMEs from currently-trending GitHub repos (methodology and the full 100-repo table are there). This file is the catalog to load when a quick rule in `SKILL.md` isn't enough — a disputed recommendation, a section this skill's summary doesn't cover, or a request for a concrete example to imitate.
 
+## Contents
+
+- [Section presence and position](#section-presence-and-position)
+- [Length](#length)
+- [Sentence craft](#sentence-craft)
+- [Links](#links)
+- [Visual formatting](#visual-formatting)
+- [Named techniques worth imitating](#named-techniques-worth-imitating)
+- [Anti-patterns, named](#anti-patterns-named)
+
 ## Section presence and position
 
 | Section | Present in | Avg. position (0=start, 1=end) | Median length when present |

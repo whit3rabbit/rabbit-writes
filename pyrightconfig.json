@@ -76,16 +76,16 @@
       ]
     },
     {
-      "root": "skills/rabbit-claude-md/scripts",
+      "root": "skills/rabbit-agents-md/scripts",
       "extraPaths": [
         "skills/rabbit-writes/scripts"
       ]
     },
     {
-      "root": "skills/rabbit-claude-md/tests",
+      "root": "skills/rabbit-agents-md/tests",
       "extraPaths": [
         "skills/rabbit-writes/scripts",
-        "skills/rabbit-claude-md/scripts"
+        "skills/rabbit-agents-md/scripts"
       ]
     },
     {

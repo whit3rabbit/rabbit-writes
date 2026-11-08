@@ -1,9 +1,9 @@
 ---
 name: rabbit-reads
-description: Distill a book, paper, or thesis into a folder of terse per-concept cheatsheets with a README index. Use whenever the user asks to "read this PDF and turn it into a doc set", "extract the practices from this book", wants "chapter summaries", "cheatsheets" or "best-practice cards", asks for "craft notes from a novel" or "the claims and methods out of an arxiv paper", or says "make study notes from this thesis". Covers normalizing any source format to text (txt, md, docx, pdf, doc, rtf, html, odt, epub), mapping the source's structure to section line ranges, planning the doc set, fanning the writing out to subagents, and verifying the result, cut by concept and never one file per chapter.
+description: Distill a book, paper, or thesis into a folder of terse per-concept cheatsheets with an index README. Use when extracting practices from a document, turning a PDF into reference notes, or summarizing a long source cut by concept rather than chapter.
 license: MIT
 metadata:
-  version: "0.6.0"
+  version: "0.7.0"
 ---
 
 # Reading notes
@@ -14,7 +14,7 @@ The cut is by concept, not by chapter. A chapter holds several concepts, a conce
 
 Each doc follows the template of its book type: a short statement of the concept, numbered imperative practices, anti-patterns, structural tests, and See also links to its siblings. The worked example in this repository is `docs-best-practices/`, one book distilled into 25 docs.
 
-**Paths.** `${CLAUDE_PLUGIN_ROOT}/skills/` means the directory holding this skill and its siblings (`rabbit-writes`, `voice-setup`, `rabbit-readme-improver`, `rabbit-reads`, `rabbit-rewrites`, `rabbit-claude-md`). Claude Code expands the variable. On a host that doesn't, such as Codex, resolve it that way by hand.
+**Paths.** `${CLAUDE_PLUGIN_ROOT}/skills/` means the directory holding this skill and its siblings (`rabbit-writes`, `voice-setup`, `rabbit-readme-improver`, `rabbit-reads`, `rabbit-rewrites`, `rabbit-agents-md`). Claude Code expands the variable. On a host that doesn't, such as Codex, resolve it that way by hand.
 
 ## Modes
 
@@ -28,7 +28,9 @@ Default to **distill** when the source is new. Route to **extend** when the fold
 
 ## Workflow
 
-**1. Normalize.** Get the source to one plain-text file, whatever it arrived as.
+### Step 1: Normalize
+
+Get the source to one plain-text file, whatever it arrived as.
 
 ```bash
 python3 ${CLAUDE_PLUGIN_ROOT}/skills/rabbit-reads/scripts/extract_text.py book.pdf --out scratch/book.txt
@@ -46,7 +48,9 @@ The fan-out hands this file to subagents, so a concealed instruction in it is an
 
 Several sources merge into one file in the order given, each behind a `rabbit-reads source:` demarcation line, with a `<out>.manifest.json` recording each source's converter, size, word count, and line offset in the merge.
 
-**2. Map.** Turn the text into section line ranges.
+### Step 2: Map
+
+Turn the text into section line ranges.
 
 ```bash
 python3 ${CLAUDE_PLUGIN_ROOT}/skills/rabbit-reads/scripts/map_structure.py scratch/book.txt --book-type non-fiction
@@ -54,15 +58,21 @@ python3 ${CLAUDE_PLUGIN_ROOT}/skills/rabbit-reads/scripts/map_structure.py scrat
 
 Then confirm the outline it prints against the source's own table of contents before going on. Every later phase reaches the source through these ranges, so a chapter the map missed is a chapter nothing reads. `--batches N` pre-cuts the ranges into fan-out batches, and `--json` hands the map to a script.
 
-**3. Plan the doc set.** Read the mapped sections and cut them into concepts, per the book type's grain. Produce one line per proposed file: the slug, the source sections it draws on, its kind marker. Show the whole list and get the user's confirmation before anything is written. A wrong cut is cheapest to fix here, and this is the one artifact the user signs off on.
+### Step 3: Plan the doc set
 
-**4. Fan out.** Build one subagent per batch from `references/fanout-prompt.md`. Each subagent gets the source path, its assigned line range, its exact output filenames, and the `{LAYOUT}` constraints from the chosen layout file. It reads nothing else.
+Read the mapped sections and cut them into concepts, per the book type's grain. Produce one line per proposed file: the slug, the source sections it draws on, its kind marker. Show the whole list and get the user's confirmation before anything is written. A wrong cut is cheapest to fix here, and this is the one artifact the user signs off on.
+
+### Step 4: Fan out
+
+Build one subagent per batch from `references/fanout-prompt.md`. Each subagent gets the source path, its assigned line range, its exact output filenames, and the `{LAYOUT}` constraints from the chosen layout file. It reads nothing else.
 
 Launch every subagent in a single message so they run concurrently, then collect their one-line receipts. The book-type file sets how many docs a batch carries.
 
-**5. Write the index.** Follow the layout file. The flat cheatsheets layout takes a README Doc/Source/Kind table, one row per doc, ordered by the source's own order. Add a reading-order note when the spine is not chapter order. The obsidian layout takes an `index.md` Map of Content linking every concept exactly once, beside its `topics/`, `chapters/`, and `summary.md` spine notes.
+### Step 5: Write the index
 
-**6. Verify.**
+Follow the layout file. The flat cheatsheets layout takes a README Doc/Source/Kind table, one row per doc, ordered by the source's own order. Add a reading-order note when the spine is not chapter order. The obsidian layout takes an `index.md` Map of Content linking every concept exactly once, beside its `topics/`, `chapters/`, and `summary.md` spine notes.
+
+### Step 6: Verify
 
 ```bash
 python3 ${CLAUDE_PLUGIN_ROOT}/skills/rabbit-reads/scripts/check_notes.py <book-slug>-notes/ --book-type non-fiction --layout <layout>
@@ -84,7 +94,9 @@ python3 ${CLAUDE_PLUGIN_ROOT}/skills/rabbit-reads/scripts/check_notes.py <book-s
 
 Fix what it names and re-run. Deliver only a clean run.
 
-**7. Deliver.** The folder path, the doc count, and the index. Say which book type you inferred, what the confirmed plan cut, and what the checker's clean run covered.
+### Step 7: Packaging and delivery
+
+The folder path, the doc count, and the index. Say which book type you inferred, what the confirmed plan cut, and what the checker's clean run covered.
 
 ## Book types
 

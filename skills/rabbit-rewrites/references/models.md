@@ -2,6 +2,14 @@
 
 Small local models for offline, fast, and private prose rewriting with `rabbit-rewrites`.
 
+## Contents
+
+- [Suggested Models and Download Locations](#suggested-models-and-download-locations)
+- [Suggested Local Storage Paths](#suggested-local-storage-paths)
+- [De-slop models (recommended default)](#de-slop-models-recommended-default)
+- [Serving Endpoints](#serving-endpoints)
+- [Saved Settings (`.rabbit-model`)](#saved-settings-rabbit-model)
+
 ## Suggested Models and Download Locations
 
 ### 1. Qwen 2.5 / 3 (Recommended)

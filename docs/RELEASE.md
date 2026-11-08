@@ -58,7 +58,7 @@ Three things a release needs that CI does not run:
   hand before tagging.
 - The packaging battery (`scripts/test_package_skills.py`), the mutation
   tests for the validator itself (`scripts/test_validate_checks.py`), the
-  `rabbit-rewrites` and `rabbit-claude-md` suites, and the
+  `rabbit-rewrites` and `rabbit-agents-md` suites, and the
   `academic-research` harness are hand-run today. The full local battery is the "Verify before shipping" block in
   `CLAUDE.md`, and a release runs all of it.
 - `scripts/publish_clawhub.py --dry-run`, which exits 1 under `CI` on

@@ -123,3 +123,17 @@ def test_docs_ignored_fires_only_when_gitignore_hides_claude():
             assert len(got) == want, (ignore, got)
         finally:
             tree.close()
+
+
+def test_agents_docs_ignored_fires_when_gitignore_hides_agents():
+    body = "# t\n\nDeep dive: [packaging](.agents/docs/packaging.md)\n"
+    for ignore, want in (("scratch/\n.agents/\n", 1), ("scratch/\n", 0), ("scratch/\n.agents/\n!.agents/docs/\n", 0)):
+        tree = Tree({"AGENTS.md": body, ".gitignore": ignore,
+                     ".agents/docs/packaging.md": "# packaging\n"})
+        try:
+            result = run(tree.file("AGENTS.md"), "--no-voice")
+            got = [f for e in result["files"] for f in e["findings"]
+                   if f["id"] == "claudemd-docs-ignored"]
+            assert len(got) == want, (ignore, got)
+        finally:
+            tree.close()

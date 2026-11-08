@@ -52,7 +52,7 @@ DIST_DIR = os.path.join(ROOT, "dist")
 MAX_FILES = 200
 
 SKILL_NAMES = ["rabbit-writes", "voice-setup", "rabbit-readme-improver",
-               "rabbit-reads", "rabbit-rewrites", "rabbit-claude-md"]
+               "rabbit-reads", "rabbit-rewrites", "rabbit-agents-md"]
 
 PLUGIN_VAR = "${CLAUDE_PLUGIN_ROOT}"
 
@@ -104,7 +104,7 @@ EXTRA_VENDOR = {
     "voice-setup": [
         (os.path.join("references", "voice.md"), os.path.join("references", "voice.md")),
     ],
-    "rabbit-claude-md": [
+    "rabbit-agents-md": [
         (os.path.join("references", "craft.md"), os.path.join("references", "craft.md")),
         (os.path.join("references", "ste.md"), os.path.join("references", "ste.md")),
     ],
@@ -216,7 +216,7 @@ IGNORE_FILES = {
 _PATHS_OLD_TAIL = (
     "the directory holding this skill and its siblings (`rabbit-writes`, "
     "`voice-setup`, `rabbit-readme-improver`, `rabbit-reads`, `rabbit-rewrites`, "
-    "`rabbit-claude-md`). "
+    "`rabbit-agents-md`). "
     "Claude Code expands "
     "the variable. On a host that doesn't, such as Codex, resolve it that "
     "way by hand."
@@ -276,7 +276,7 @@ SUBSTITUTIONS = {
                 "name. A skill update overwrites that directory.",
             ),
             (
-                "and `references/voice.md` in the `rabbit-writes` skill has the reading.",
+                "and `" + PLUGIN_VAR + "/skills/rabbit-writes/references/voice.md` has the reading.",
                 "and `%(p)sreferences/voice.md` has the reading.",
             ),
             (
@@ -366,7 +366,7 @@ SUBSTITUTIONS = {
             ),
         ],
     },
-    "rabbit-claude-md": {
+    "rabbit-agents-md": {
         "SKILL.md": [
             (
                 "**Paths.** `" + PLUGIN_VAR + "/skills/` means " + _PATHS_OLD_TAIL,

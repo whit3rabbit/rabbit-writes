@@ -1,9 +1,9 @@
 ---
 name: voice-setup
-description: Build, measure, edit, or switch a personal writing voice profile for the rabbit-writes plugin. Three ways in, from writing samples, from an interview, or from both together, which is the one to recommend. Use when the user wants to teach the system how they write, create their own writing style, set up or replace a voice, capture their tone, analyze documents they wrote to extract a voice, be interviewed about their style, change whose voice is active, blend two voices, or convert their writing samples into a reusable style profile. Also use when a draft "doesn't sound like me" and the saved profile needs correcting.
+description: Build, measure, interview, or switch a personal writing voice profile for the rabbit-writes plugin. Use when teaching the system how you write, extracting a style profile and stylometric fingerprint from writing samples, running an interview, or tuning a profile when writing does not sound like you.
 license: MIT
 metadata:
-  version: "0.6.0"
+  version: "0.7.0"
 ---
 
 # Voice setup
@@ -15,7 +15,7 @@ Turn one person's way of writing into two files a machine can apply:
 
 Both live in `${CLAUDE_PLUGIN_ROOT}/skills/rabbit-writes/voices/`. They are plain text under version control, so a voice is editable, diffable, and shareable.
 
-**Paths.** `${CLAUDE_PLUGIN_ROOT}/skills/` means the directory holding this skill and its siblings (`rabbit-writes`, `voice-setup`, `rabbit-readme-improver`, `rabbit-reads`, `rabbit-rewrites`, `rabbit-claude-md`). Claude Code expands the variable. On a host that doesn't, such as Codex, resolve it that way by hand.
+**Paths.** `${CLAUDE_PLUGIN_ROOT}/skills/` means the directory holding this skill and its siblings (`rabbit-writes`, `voice-setup`, `rabbit-readme-improver`, `rabbit-reads`, `rabbit-rewrites`, `rabbit-agents-md`). Claude Code expands the variable. On a host that doesn't, such as Codex, resolve it that way by hand.
 
 ## The principle
 
@@ -100,7 +100,7 @@ python3 ${CLAUDE_PLUGIN_ROOT}/skills/voice-setup/scripts/measure_voice.py \
   sample1.md sample2.md sample3.md --name <voice> --write-fingerprint --with-exemplars
 ```
 
-That writes `voices/<voice>.fingerprint.json`, and `scan.py --voice <voice>` measures every later document against it and reports the distance at P2. It is what turns "does this sound like them" into a number with a calibrated range, and `references/voice.md` in the `rabbit-writes` skill has the reading.
+That writes `voices/<voice>.fingerprint.json`, and `scan.py --voice <voice>` measures every later document against it and reports the distance at P2. It is what turns "does this sound like them" into a number with a calibrated range, and `${CLAUDE_PLUGIN_ROOT}/skills/rabbit-writes/references/voice.md` has the reading.
 
 Two samples is the floor and it is thin: the band is a single number and cannot say how much the person varies. Three or four is where it starts to mean something. It refuses to write from a contaminated sample. The reason is the P0 gate, one step further: a suggestion gets confirmed by a person and a fingerprint does not.
 

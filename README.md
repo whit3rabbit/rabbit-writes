@@ -26,7 +26,7 @@ The voice is data. Swap it, edit it, blend two of them, or write your own from a
 - **rabbit-readme-improver**: drafts or audits a README against patterns measured from 100 trending GitHub repos.
 - **rabbit-rewrites**: applies the flagged fixes through a small local model, so the document never leaves the machine.
 - **rabbit-reads**: distills a book, paper, or thesis into per-concept cheatsheets.
-- **rabbit-claude-md**: audits and restructures CLAUDE.md and AGENTS.md files, named failure modes and a disposition plan instead of grades, with moved depth going to `.claude/docs/`.
+- **rabbit-agents-md**: audits and restructures AGENTS.md and memory files, named failure modes and a disposition plan instead of grades, with moved depth going to `.agents/docs/`.
 - **voice-setup**: builds, measures, edits, blends, or switches voice profiles.
 
 
@@ -140,7 +140,7 @@ Codex scans `~/.agents/skills/` for user-level skills and `.agents/skills/` at a
 git clone https://github.com/whit3rabbit/rabbit-writes
 cd rabbit-writes
 mkdir -p ~/.agents/skills
-for s in rabbit-writes voice-setup rabbit-readme-improver rabbit-reads rabbit-rewrites rabbit-claude-md; do
+for s in rabbit-writes voice-setup rabbit-readme-improver rabbit-reads rabbit-rewrites rabbit-agents-md; do
   ln -s "$PWD/skills/$s" ~/.agents/skills/$s
 done
 ```
@@ -160,7 +160,7 @@ The custom-skill upload on claude.ai takes one skill per zip, so the plugin also
 python3 scripts/package_skills.py
 ```
 
-That writes `dist/rabbit-writes.zip`, `dist/voice-setup.zip`, `dist/rabbit-readme-improver.zip`, `dist/rabbit-reads.zip`, `dist/rabbit-rewrites.zip`, and `dist/rabbit-claude-md.zip`. Upload the ones you want.
+That writes `dist/rabbit-writes.zip`, `dist/voice-setup.zip`, `dist/rabbit-readme-improver.zip`, `dist/rabbit-reads.zip`, `dist/rabbit-rewrites.zip`, and `dist/rabbit-agents-md.zip`. Upload the ones you want.
 
 Each stands alone: the five satellite skills carry their own copy of the engine (`scan.py`, `verify.py`, `rwlib/`, its data files), their own `voices/` snapshot, and a `SKILL.md` rewritten at package time so every path resolves inside the archive rather than through `${CLAUDE_PLUGIN_ROOT}`.
 
@@ -203,10 +203,10 @@ set up my writing voice from these 3 posts     # -> voice-setup, sample mode
 my README is a mess, fix the section order     # -> rabbit-readme-improver, audit mode
 turn this PDF into a concept doc set           # -> rabbit-reads, distill mode
 clean this up with my local llama.cpp server   # -> rabbit-rewrites, model mode
-audit my CLAUDE.md and trim the changelog      # -> rabbit-claude-md, audit mode
+audit my AGENTS.md and trim the changelog      # -> rabbit-agents-md, audit mode
 ```
 
-The explicit forms are there for when you want to force one. The `rabbit-writes:` prefix is the plugin namespace and comes from the install. In Codex the same six are `$rabbit-writes`, `$voice-setup`, `$rabbit-readme-improver`, `$rabbit-reads`, `$rabbit-rewrites`, and `$rabbit-claude-md`.
+The explicit forms are there for when you want to force one. The `rabbit-writes:` prefix is the plugin namespace and comes from the install. In Codex the same six are `$rabbit-writes`, `$voice-setup`, `$rabbit-readme-improver`, `$rabbit-reads`, `$rabbit-rewrites`, and `$rabbit-agents-md`.
 
 ```
 /rabbit-writes:rabbit-writes    # draft, convert, de-slop, or audit prose. five modes, one skill
@@ -214,7 +214,7 @@ The explicit forms are there for when you want to force one. The `rabbit-writes:
 /rabbit-writes:rabbit-readme-improver   # draft or audit a README against the 100-repo study
 /rabbit-writes:rabbit-reads     # distill a book, paper, or thesis into per-concept cheatsheets
 /rabbit-writes:rabbit-rewrites  # de-slop through a small local model, gated by the engine's own checks
-/rabbit-writes:rabbit-claude-md # audit or restructure CLAUDE.md and AGENTS.md files, findings and dispositions, no grades
+/rabbit-writes:rabbit-agents-md # audit or restructure AGENTS.md and memory files, findings and dispositions, no grades
 ```
 
 The scripts run from a shell, not from a skill. Stdlib only, Python 3.9+:
@@ -470,11 +470,11 @@ Every reply is gated: it has to survive `verify.py`, lose the phrase it was sent
 
 A document carrying a concealed instruction is refused before the first request, since a rewriter is exactly what that text is addressed to. `bench.py` scores any endpoint against a fixed twelve-passage battery through the same gate, so "which model is good enough" is a number rather than an opinion.
 
-**`rabbit-claude-md`**: audits and restructures the CLAUDE.md and AGENTS.md memory files agent harnesses load into every session. No grades. The report names failure modes with evidence: changelog drift, wrong altitude, derivable-from-code, bullet bloat, emphasis inflation, dead commands, duplicate homes. Every line then gets one of six dispositions, from keep through move-to-docs to delete.
+**`rabbit-agents-md`**: audits and restructures AGENTS.md and memory files agent harnesses load into every session. No grades. The report names failure modes with evidence: changelog drift, wrong altitude, derivable-from-code, bullet bloat, emphasis inflation, dead commands, duplicate homes. Every line then gets one of six dispositions, from keep through move-to-docs to delete.
 
-`claude_check.py` does the mechanical half. It measures sizes, bullet and emphasis budgets, fenced commands pointing at missing paths, unresolved `@path` imports, and duplicate lines across files. The judgment half (would deleting this line cause Claude to make mistakes?) stays with the skill. Prose goes through the same engine as everything else, at register `docs`, under the active voice.
+`claude_check.py` does the mechanical half. It measures sizes, bullet and emphasis budgets, fenced commands pointing at missing paths, unresolved `@path` imports, and duplicate lines across files. The judgment half (would deleting this line cause the agent to make mistakes?) stays with the skill. Prose goes through the same engine as everything else, at register `docs`, under the active voice.
 
-Nothing is edited before the report, and nothing moves without approval. Deep context goes to `.claude/docs/` with a link back, keeping the repo's own `docs/` for its users. Module facts go to a CLAUDE.md inside that module. The root file stays what it should have been: a map plus rules.
+Nothing is edited before the report, and nothing moves without approval. Deep context goes to `.agents/docs/` with a link back, keeping the repo's own `docs/` for its users. Module facts go to an AGENTS.md inside that module. The root file stays what it should have been: a map plus rules.
 
 ```
 rabbit-writes/
@@ -526,7 +526,7 @@ rabbit-writes/
       SKILL.md
       scripts/              bench.py, scores an endpoint against battery.json
       tests/                the battery's own guards, and the bench math
-    rabbit-claude-md/
+    rabbit-agents-md/
       SKILL.md
       CLAUDE.md
       references/           criteria.md, templates.md, restructure.md
@@ -644,25 +644,25 @@ Each concept doc follows a structured template tailored to the book type (`non-f
 
 Intermediates are normalized to plain text under a gitignored `scratch/` directory, subagents generate the docs in parallel, and notes strictly paraphrase the source without verbatim copying.
 
-## Audit CLAUDE.md and AGENTS.md with it
+## Audit AGENTS.md and memory files with it
 
-`rabbit-claude-md` audits and tightens the memory files AI agent harnesses (Claude Code, OpenAI Codex) load into every session. It replaces subjective scores with named failure modes and a six-way disposition plan.
+`rabbit-agents-md` audits and tightens the instructions and memory files AI agent harnesses (Claude Code, OpenAI Codex) load into every session. It replaces subjective scores with named failure modes and a six-way disposition plan.
 
 ```
-/rabbit-writes:rabbit-claude-md        # or just: "audit my CLAUDE.md", "shrink AGENTS.md"
+/rabbit-writes:rabbit-agents-md        # or just: "audit my AGENTS.md", "shrink CLAUDE.md"
 ```
 
 Three modes, picked from what you ask for:
 
 | Mode | Trigger | Delivers |
 |---|---|---|
-| **audit** | "audit my CLAUDE.md", "check AGENTS.md", "is this any good" | named findings with evidence and a per-item disposition table (keep, tighten, merge, move-to-docs, move-to-module, delete), no edits |
+| **audit** | "audit my AGENTS.md", "check CLAUDE.md", "is this any good" | named findings with evidence and a per-item disposition table (keep, tighten, merge, move-to-docs, move-to-module, delete), no edits |
 | **improve** | "fix it", "tighten it", "update it" | the audit report, then targeted diffs applied after approval |
-| **restructure** | oversized or mixed-altitude file, "split this up" | the audit report, then a move plan (depth to `.claude/docs/`, module facts to subdirectories) applied after approval |
+| **restructure** | oversized or mixed-altitude file, "split this up" | the audit report, then a move plan (depth to `.agents/docs/`, module facts to subdirectories) applied after approval |
 
 The structural rule: **a memory file is a map plus rules, not a changelog or a codebase summary.** Every line must pass the removal test: would deleting it cause the agent to make mistakes?
 
-`claude_check.py` handles the mechanical checks (line counts, oversized bullets, emphasis budgets, dead fenced commands, missing file targets, unresolved `@path` imports, duplicate lines across files), while the skill performs the judgment pass on altitude, derivability, and currency. Deep context moves to `.claude/docs/` with link-backs, preserving the project's own `docs/` for human users.
+`claude_check.py` handles the mechanical checks (line counts, oversized bullets, emphasis budgets, dead fenced commands, missing file targets, unresolved `@path` imports, duplicate lines across files), while the skill performs the judgment pass on altitude, derivability, and currency. Deep context moves to `.agents/docs/` with link-backs, preserving the project's own `docs/` for human users.
 
 ## Tests
 
@@ -672,7 +672,7 @@ python3 skills/rabbit-writes/tests/run.py          # engine, voice, verifier, fi
 python3 skills/rabbit-readme-improver/tests/run.py         # structure, links, voice, 100-repo regression
 python3 skills/rabbit-reads/tests/run.py           # extraction, structure mapping, notes battery
 python3 skills/rabbit-rewrites/tests/run.py        # the model battery, and the bench that scores against it
-python3 skills/rabbit-claude-md/tests/run.py       # CLAUDE.md and AGENTS.md structure checks, discovery, engine merge
+python3 skills/rabbit-agents-md/tests/run.py       # AGENTS.md and CLAUDE.md structure checks, discovery, engine merge
 ```
 
 `run.py` needs nothing installed, which is the same promise the scripts make. `pytest` collects the same files if you have it, and `run.py -k <substring>` selects by name.

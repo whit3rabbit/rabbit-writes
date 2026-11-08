@@ -1,10 +1,10 @@
 ---
 name: rabbit-writes
-description: Write, edit, or audit prose in a specific person's saved voice, or strip machine-writing patterns when there is no voice to apply. Use whenever the user will send or publish text as themselves (emails, Slack and chat messages, reports, incident writeups, reviews, proposals, documentation, personal correspondence), and whenever the user asks to humanize text, remove AI-isms or AI slop, de-slop a draft, check whether writing sounds AI-generated, make a draft sound less like a chatbot, rewrite something in their voice, match their style, make it sound like them, swap or change the active voice, or draft new prose that will not read as machine output. Covers detect-only audits, in-place file edits, full voice conversions, and drafting from scratch.
+description: Write, edit, or audit prose in a specific person's saved voice, or strip machine-writing patterns when there is no voice to apply. Use when drafting or editing text to publish as yourself, removing AI tells or chatbot phrasing, matching a personal style, or auditing drafts for machine habits.
 license: MIT
 compatibility: Python 3.9+ (any harness), stdlib only. Nothing to install.
 metadata:
-  version: "0.6.0"
+  version: "0.7.0"
 ---
 
 # Rabbit writes
@@ -18,7 +18,7 @@ The profile wins every conflict. The guardrails below are the one exception, and
 
 A rewrite that clears every flag and reads sterile has failed. So has one that scrubs a real writer's habits into house style.
 
-**Paths.** `${CLAUDE_PLUGIN_ROOT}/skills/` below means the directory holding this skill and its siblings (`rabbit-writes`, `voice-setup`, `rabbit-readme-improver`, `rabbit-reads`, `rabbit-rewrites`, `rabbit-claude-md`). Claude Code expands the variable. On a host that doesn't, such as Codex, resolve it that way by hand.
+**Paths.** `${CLAUDE_PLUGIN_ROOT}/skills/` below means the directory holding this skill and its siblings (`rabbit-writes`, `voice-setup`, `rabbit-readme-improver`, `rabbit-reads`, `rabbit-rewrites`, `rabbit-agents-md`). Claude Code expands the variable. On a host that doesn't, such as Codex, resolve it that way by hand.
 
 ## The override
 

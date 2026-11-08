@@ -254,7 +254,7 @@ def test_global_flag_folds_home_memory_into_duplicate_check():
     shared = "- Shared standing rule about how every one of my repos works."
     home = None
     try:
-        home = tempfile.mkdtemp(prefix="rabbit-claude-md-home-")
+        home = tempfile.mkdtemp(prefix="rabbit-agents-md-home-")
         os.makedirs(os.path.join(home, ".claude"), exist_ok=True)
         with open(os.path.join(home, ".claude", "CLAUDE.md"), "w",
                   encoding="utf-8") as fh:
@@ -288,7 +288,7 @@ def test_without_global_flag_home_memory_is_not_compared():
     shared = "- Shared standing rule about how every one of my repos works."
     home = None
     try:
-        home = tempfile.mkdtemp(prefix="rabbit-claude-md-home-")
+        home = tempfile.mkdtemp(prefix="rabbit-agents-md-home-")
         os.makedirs(os.path.join(home, ".claude"), exist_ok=True)
         with open(os.path.join(home, ".claude", "CLAUDE.md"), "w",
                   encoding="utf-8") as fh:
