@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 9,
   "_version_note": "Bumped whenever a word, a phrase, or a pattern changes, so a published measurement can name the catalogue that produced it. scan.py --json echoes it, PROOF.md's header quotes it, and scripts/validate.py fails when the two disagree. Numbers measured against one version mean nothing against another.",
   "_comment": "Tiered vocabulary and pattern regexes for scan.py. Edit freely; scan.py reads this at runtime. Word entries are matched case-insensitively on word boundaries and cover the listed inflections.",
 
@@ -12,7 +12,7 @@
     "pivotal", "underscore", "underscores", "underscored", "underscoring",
     "nestled", "vibrant", "bustling", "thriving",
     "showcase", "showcases", "showcased", "showcasing",
-    "intricate", "intricacies", "ever-evolving", "enduring", "daunting",
+    "intricate", "intricately", "intricacies", "ever-evolving", "enduring", "daunting",
     "holistic", "holistically", "actionable", "impactful", "learnings",
     "synergy", "synergies", "interplay", "multifaceted",
     "game-changer", "game-changing",
@@ -47,7 +47,9 @@
     "it is important to note that", "it's important to note that",
     "it is worth noting that", "it's worth noting that",
     "serves as", "serve as", "made a decision", "make a decision",
-    "with regard to", "in terms of"
+    "with regard to", "in terms of",
+    "for the purpose of", "at the present time", "in spite of the fact that",
+    "it should be noted", "it can be seen that", "in this regard"
   ],
 
   "tier2": [
@@ -82,6 +84,8 @@
     "effective", "effectively", "dynamic", "dynamics",
     "scalable", "scalability", "compelling", "unprecedented",
     "exceptional", "exceptionally", "remarkable", "remarkably",
+    "groundbreaking", "commendable", "tremendous", "tremendously",
+    "phenomenal", "phenomenally",
     "sophisticated", "instrumental", "world-class", "best-in-class",
     "verbatim", "vital", "essential"
   ],
@@ -443,6 +447,14 @@
       "band": "craft",
       "priority": "P2",
       "rx": "(?i)\\b(was added to replace|this (function|method|class) was (added|changed|updated) to|previously,? (this|the) (code|function|approach))"
+    },
+    {
+      "id": "light-verb",
+      "label": "Light verb before a noun",
+      "band": "craft",
+      "priority": "P2",
+      "_rx_note": "\"performed an analysis of\" says \"analyzed\" in four words. The noun list leaves out review and study, because a scoping review or a cohort study names a method, and \"conduct a scoping review of\" is in a published corpus paper. Zero hits in the 19 papers and 100 READMEs once those two were out. \"analysis of variance\" and \"of covariance\" are named methods (ANOVA, ANCOVA), so the lookahead keeps them quiet.",
+      "rx": "(?i)\\b(?:perform|conduct|carr(?:y|ies|ied|ying) out|undert(?:ake|akes|ook|aking))(?:s|ed|ing)?\\s+(?:an?|the)\\s+(?:\\w+\\s+)?(?:analysis|evaluation|assessment|examination|investigation|comparison|measurement|calculation|computation|estimation|optimization|validation|verification)\\s+of\\b(?!\\s+(?:variance|covariance)\\b)"
     },
     {
       "id": "load-bearing",

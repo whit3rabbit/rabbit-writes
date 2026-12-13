@@ -12,6 +12,7 @@ No network unless --lookup is given. Stdlib only, 3.9+.
 """
 
 import argparse
+import hashlib
 import importlib.util
 import json
 import os
@@ -78,6 +79,97 @@ SIGNIFICANT_RX = re.compile(
     r"lower|increas\w*|decreas\w*|reduc\w*|gains?|speed\w*|boost\w*)")
 TESTED_RX = re.compile(r"(?i)\d|\bp\s*[<=]|\btest\b|confidence interval")
 
+# Arithmetic a reader can check without the data. Each is P1.
+# A p value is a probability: never exactly zero, never above one. Only a value
+# written with a decimal point counts, so the norm in "L_p with p = 2" is quiet.
+P_SPACE = r"(?:\s|~|\\[,;:! ]|[{}])*"
+P_VALUE_RX = re.compile(
+    r"(?<![A-Za-z\\])[pP](?:[\s-]?values?)?" + P_SPACE
+    + r"(?:=|<|\\leq?(?![A-Za-z])|\u2264)" + P_SPACE + r"(?P<val>\d*\.\d+)")
+# "5.2 x 10^-8", "5.2e-8", "5.2 \u00d7 10\u207b\u2078", and LaTeX's "5.2 \times 10^{-8}", which
+# latex_text.plain renders as "5.2  10  -8". Without this the mantissa alone
+# reads as a p above one, and a genetics paper is full of them.
+SUPERSCRIPT = str.maketrans("\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077"
+                            "\u2078\u2079\u207b\u207a", "0123456789-+")
+P_EXPONENT_RX = re.compile(
+    r"\s*(?:[eE]\s*(?P<e>[-+\u2212]?\d+)"
+    r"|(?:[x\u00d7*\u22c5]|\\times|\\cdot)?\s*10\s*(?:\^|\*\*|<sup>)?\s*\{?\s*"
+    r"(?P<ten>[-\u2212\u207b]\s*[\d\u2070-\u2079\u00b9\u00b2\u00b3]+))")
+# p is also a model's parameter: dropout p, top-p sampling, a Bernoulli p. A
+# value of zero there is a setting, not an impossible test result.
+P_PARAMETER_RX = re.compile(
+    r"(?i)\b(?:dropout|top|nucleus|keep|sampling|bernoulli|probabilit(?:y|ies)"
+    r"|rate)[\s-]*$")
+# An estimate written straight before its interval, with at most a unit
+# between: "OR 1.1 (95% CI 1.3-2.6)", "18.6 per 10,000 births (95% CI: ...)",
+# "-0.07, 95% CI [-0.09, -0.05]". The lookbehinds keep "10,000" and the "000"
+# inside it from being read as the estimate.
+CI_NUMBER = r"[-\u2212]?\d+(?:[.\u00b7]\d+)?"
+CI_RX = re.compile(
+    r"(?<![\w.,/\u2212-])(?<!per )(?P<est>%s)\s*%%?"
+    r"(?:\s*\u00b0\s*[CF]|\s*(?:per\s+|/)\d[\d,]*(?:\s+[A-Za-z]+){0,3}"
+    r"|\s+times\s+(?:greater|higher|lower|more|less|fewer))?"
+    r"\s*(?:[,;]\s*|\(\s*|\[\s*)"
+    r"(?:\d{2}(?:\.\d+)?\s*%%\s*)?(?:CI|confidence interval)"
+    r"(?:\s*\d{2}(?:\.\d+)?\s*%%)?\s*[:=,]?\s*"
+    r"(?:(?P<lo>%s)\s*%%?\s*(?:to|--?|[\u2013\u2014\u2212])\s*(?P<hi>%s)"
+    r"|[\[(]\s*(?P<lo2>%s)\s*%%?\s*[,;]\s*(?P<hi2>%s)\s*%%?\s*[\])])"
+    % ((CI_NUMBER,) * 5))
+# What an interval is centred on when there is no effect: 1 for a ratio, 0 for
+# a difference or a coefficient. The nearest label before the estimate decides,
+# and an estimate with neither is left alone.
+NULL_LABEL_RX = re.compile(
+    r"(?i)(?P<ratio>\b(?:a?OR|a?RR|a?HR|a?IRR|a?PR)\b|\bratio\b|relative risk)"
+    r"|(?P<diff>\b(?:S?MD|beta|coefficient)\b|\u03b2|difference)")
+# The p value that belongs to an interval follows it inside the same clause,
+# and the clause ends at the next estimate.
+P_TAIL_RX = re.compile(r"\.\s|\n\s*\n|\bCI\b|\band\b|\bwhile\b|\bwhereas\b")
+SIGNIFICANCE = 0.05
+# A year straight before an interval ("in 2020 (95% CI 4.1-4.9)") is when the
+# estimate was made, not the estimate.
+YEAR_RX = re.compile(r"(?:1[89]|20)\d\d$")
+# A note to self left in the deliverable. TK is left out: it is a gene symbol.
+# A bare XXX is how a double-blind draft redacts a name ("the XXX ethics
+# board"), so only the "XXX:" note form counts.
+TODO_RX = re.compile(r"\b(?:TODO|TBD|FIXME)\b|\bXXX:")
+TABLE_ROW_RX = re.compile(r"(?m)^[ \t]*\|.*$")
+# Traces of how the text was produced, left in the deliverable. None of these
+# is in the 19 corpus papers or the 100 READMEs. "as an AI" was dropped: a
+# README used it about the product. "Word count: 2998" was dropped too: BMJ,
+# JAMA, and the Lancet require it on the title page.
+RESIDUE_RX = re.compile(
+    r"(?i)\bverified:|\[derived:[^\]]*\]|\bper the (?:supplied|provided|attached) "
+    r"(?:notes|context|materials|outline|data)\b|\bunit U\d{3}\b|\bpadded to "
+    r"(?:reach|meet|hit) (?:the )?(?:length|word count|target)\b")
+# A float goes where LaTeX puts it, so "the table below" can end up above.
+FLOAT_POSITION_RX = re.compile(
+    r"(?i)\b(?:the|this) (?:table|figure|chart|diagram) (?:below|above)\b"
+    r"|\bthe following (?:table|figure)\b")
+# What an abstract says when it reports something: an active finding verb, a
+# passive one (how a review reports), a comparison, a change, a p, a percent.
+# Every one of the 19 corpus abstracts has one.
+RESULT_RX = re.compile(
+    r"(?i)\b(?:we|(?:our |the |these )?(?:results?|findings?|analys[ie]s|data|"
+    r"estimates?|models?)) (?:also )?(?:show|showed|shown|shows|find|found|finds|"
+    r"demonstrate[sd]?|indicate[sd]?|reveal(?:ed|s)?|suggest(?:ed|s)?|"
+    r"confirm(?:ed|s)?|identif(?:y|ied|ies)|observe[ds]?|report(?:ed|s)?|"
+    r"estimate[ds]?)\b"
+    r"|\b(?:was|were|is|are) (?:significantly |positively |negatively |"
+    r"strongly )?(?:associated|correlated|linked|higher|lower|greater|"
+    r"longer|shorter|larger|smaller|faster|slower|fewer|"
+    r"more likely|less likely|identified|found|observed|detected|included)\b"
+    r"|\b(?:emerged|increased|decreased|reduced|improved|outperform\w*|"
+    r"yield(?:ed|s)?|achiev(?:ed|es)|reach(?:ed|es))\b"
+    r"|\bp\s*[<=]|\d+(?:\.\d+)?\s*%")
+# "relative standard deviation (RSD)". At least half the letters are capitals,
+# so a name in brackets such as (LeCun) is not an acronym.
+ACRONYM_DEF_RX = re.compile(r"\((?=[A-Za-z0-9]*[A-Z][A-Za-z0-9]*[A-Z])"
+                            r"([A-Za-z][A-Za-z0-9]{1,9}?)(s?)\)")
+ACRONYM_USE_RX = re.compile(r"(?<![\w-])([A-Z][A-Za-z0-9]*[A-Z][A-Za-z0-9]*?)"
+                            r"(s?)(?![\w-])")
+# Below this a repeated paragraph is a stock line such as "Not applicable."
+DUPLICATE_MIN_WORDS = 20
+
 # Bare integers below this are counts such as "3 datasets", which the body
 # usually spells out. Reporting them buries the numbers that matter.
 SMALL_INTEGER = 10
@@ -97,6 +189,14 @@ def read(path):
         return fh.read()
 
 
+def read_hashed(path):
+    """(text as read() gives it, SHA-256 of the same bytes)."""
+    with open(path, "rb") as fh:
+        data = fh.read()
+    text = data.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+    return text, hashlib.sha256(data).hexdigest()
+
+
 def _inside(path, root):
     real = os.path.realpath(path)
     return real == root or real.startswith(root + os.sep)
@@ -114,6 +214,8 @@ class Paper:
         self.notes = []
         self.entries = []        # bib entries, each with a "file"
         self.cited = set()       # every cited key, "*" for \nocite{*}
+        self.digests = {}        # relpath -> SHA-256 of the bytes checked
+        self.included_at = {}    # relpath -> (parent, line, offset) of its \input
         self._load(self.main)
         self.main_name = self._name(self.main)
         self._load_bibliography(bib_paths)
@@ -134,7 +236,7 @@ class Paper:
         name = self._name(path)
         if name in self.parts:
             return
-        raw = read(path)
+        raw, self.digests[name] = read_hashed(path)
         self.parts[name] = raw
         self.findings.setdefault(name, [])
         if not self.is_tex:
@@ -154,6 +256,8 @@ class Paper:
                     "paper-input-missing", "Included file not found", "P0",
                     line, "%s does not exist" % m.group(1), m.group(1)))
             else:
+                self.included_at.setdefault(self._name(child),
+                                            (name, line, m.start()))
                 self._load(child)
 
     def _load_bibliography(self, given):
@@ -184,8 +288,8 @@ class Paper:
                     paths.append(path)
         self.bib_names = []
         for path in dict.fromkeys(paths):
-            raw = read(path)
             name = self._name(path)
+            raw, self.digests[name] = read_hashed(path)
             self.bib_names.append(name)
             self.findings.setdefault(name, [])
             for entry in bib.parse(raw):
@@ -478,6 +582,343 @@ def check_claims(paper):
                     m.group(0)))
 
 
+def _number(text):
+    return float(text.replace("\u2212", "-").replace("\u00b7", "."))
+
+
+def _p_value(text, m):
+    """The p value P_VALUE_RX matched, with any power of ten after it."""
+    value = float(m.group("val"))
+    power = P_EXPONENT_RX.match(text, m.end())
+    if power:
+        exponent = (power.group("e") or power.group("ten")).translate(
+            SUPERSCRIPT).replace("\u2212", "-")
+        value *= 10.0 ** int(re.sub(r"\s", "", exponent))
+    return value
+
+
+def _reading_key(paper, name, line, offset):
+    """Where a position falls in the typeset paper, as a sortable tuple.
+
+    A file is read where its parent inputs it, so text after an \\input in the
+    main file comes after everything in the included file.
+    """
+    key, seen = ((line, offset),), {name}
+    while name in paper.included_at:
+        name, line, offset = paper.included_at[name]
+        if name in seen:
+            break
+        seen.add(name)
+        key = ((line, offset),) + key
+    return key
+
+
+def _null(before):
+    found = None
+    for m in NULL_LABEL_RX.finditer(before):
+        found = 1.0 if m.group("ratio") else 0.0
+    return found
+
+
+def _expansion(before, acronym):
+    """The words before "(XYZ)" whose initials spell it, or None.
+
+    Hyphenated parts count as words, so "non-communicable diseases" spells NCD.
+    The shortest run that starts on the first letter wins.
+    """
+    found = re.findall(r"[A-Za-z][A-Za-z0-9']*", before)[-10:]
+    letters = acronym.lower()
+    for start in range(len(found) - 1, -1, -1):
+        if len(found) - start > len(letters) + 3:
+            break
+        parts = [piece for word in found[start:]
+                 for piece in re.split(r"[-']", word) if piece]
+        if not parts or parts[0][0].lower() != letters[0]:
+            continue
+        initials = iter("".join(piece[0].lower() for piece in parts))
+        if all(ch in initials for ch in letters):
+            return " ".join(found[start:]).lower()
+    return None
+
+
+# Content words shared by an abstract sentence and the body sentence it
+# restates. At 0.4 a merged two-clause sentence paired with one clause of it in
+# the corpus. At 0.5 the 19 papers give nothing, and a planted hedge still pairs.
+HEDGE_PAIR_OVERLAP = 0.5
+HEDGE_MIN_WORDS = 6
+
+
+def _content(sentence):
+    return set(re.findall(r"[a-z][a-z-]{3,}", sentence.lower()))
+
+
+MD_TABLE_RX = re.compile(r"(?m)(?:^[ \t]*\|.*\n?){2,}")
+MD_CAPTION_RX = re.compile(r"(?im)^[ \t]*(?:\*\*|_)?table\s+(\d+)\b")
+TABLE_NAME_RX = re.compile(r"(?i)\btables?\s*~?\s*(\d+)\b")
+
+
+def _decimals(value):
+    return len(value.split(".")[1]) if "." in value else 0
+
+
+def _in_cells(value, cells):
+    """Stated in the table, exactly or as a cell rounded to the prose's places."""
+    if value in cells:
+        return True
+    try:
+        number = float(value)
+    except ValueError:
+        return True
+    places = _decimals(value)
+    for cell in cells:
+        try:
+            if round(float(cell), places) == number:
+                return True
+        except ValueError:
+            continue
+    return False
+
+
+def _tables(paper):
+    """{key: set of cell values}, keyed by label in LaTeX, by number in Markdown."""
+    out = {}
+    for raw in paper.parts.values():
+        text = paper.text(raw)
+        if paper.is_tex:
+            for m in FLOAT_RX.finditer(text):
+                if m.group(1) != "table":
+                    continue
+                cells = {v for v, _ in values(latex_text.plain(
+                    re.sub(r"\\caption\s*\{[^}]*\}", " ", m.group(3))))}
+                for label in LABEL_RX.findall(m.group(3)):
+                    out[label.strip()] = cells
+        else:
+            for m in MD_TABLE_RX.finditer(text):
+                near = (text[max(0, m.start() - 300):m.start()].splitlines()[-2:]
+                        + text[m.end():m.end() + 300].splitlines()[:2])
+                for line in near:
+                    caption = MD_CAPTION_RX.match(line)
+                    if caption:
+                        out[caption.group(1)] = {v for v, _ in values(m.group(0))}
+                        break
+    return out
+
+
+def check_table_numbers(paper):
+    """A sentence that cites a table states a number the table does not hold."""
+    tables = _tables(paper)
+    if not tables:
+        return
+    for name, raw in paper.parts.items():
+        text = paper.text(raw)
+        if paper.is_tex:
+            prose = re.sub(r"\\begin\s*\{(table|figure)\*?\}.*?\\end\s*\{\1\*?\}",
+                           lambda m: re.sub(r"[^\n]", " ", m.group(0)), text,
+                           flags=re.S)
+            cites = [(m, [label.strip() for label in m.group(2).split(",")])
+                     for m in REF_RX.finditer(prose)]
+        else:
+            prose = MD_TABLE_RX.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)),
+                                    text)
+            cites = [(m, [m.group(1)]) for m in TABLE_NAME_RX.finditer(prose)]
+        seen = set()
+        for m, keys in cites:
+            keys = [k for k in keys if k in tables]
+            if not keys:
+                continue
+            sentence = sentence_around(prose, m.start(), m.end())
+            sentence = TABLE_NAME_RX.sub(" ", REF_RX.sub(" ", sentence))
+            sentence = NUMERIC_CITE_RX.sub(" ", sentence)
+            if paper.is_tex:
+                sentence = latex_text.plain(sentence)
+            cells = set().union(*(tables[k] for k in keys))
+            for value, raw_number in values(sentence):
+                if value.isdigit() and int(value) < SMALL_INTEGER \
+                        and "%" not in raw_number:
+                    continue
+                if _in_cells(value, cells) or (name, raw_number) in seen:
+                    continue
+                seen.add((name, raw_number))
+                paper.add(name, finding(
+                    "paper-table-number", "Number not in the table it cites",
+                    "P2", line_of(prose, m.start()),
+                    "%r is in a sentence citing %s and in none of its cells. "
+                    "If it is derived, say how" % (raw_number, ", ".join(keys)),
+                    raw_number))
+
+
+def check_abstract_hedges(paper):
+    """A claim the abstract hedges and the body states flat, or the reverse."""
+    split = split_abstract(paper)
+    if not split:
+        return
+    name, start, abstract, body = split
+    clean = latex_text.plain if paper.is_tex else (lambda t: t)
+    candidates = [(s, _content(s)) for s, _ in drift.units(clean(body))]
+    for sentence, line in drift.units(clean(abstract)):
+        words = _content(sentence)
+        if len(words) < HEDGE_MIN_WORDS:
+            continue
+        best, score = None, 0.0
+        for other, theirs in candidates:
+            if theirs:
+                overlap = len(words & theirs) / len(words | theirs)
+                if overlap > score:
+                    best, score = other, overlap
+        if score < HEDGE_PAIR_OVERLAP:
+            continue
+        here = sorted(drift.hits(sentence)["hedge"].elements())
+        there = sorted(drift.hits(best)["hedge"].elements())
+        if bool(here) != bool(there):
+            paper.add(name, finding(
+                "paper-abstract-hedge", "Abstract and body hedge differently",
+                "P2", start + line - 1,
+                "abstract %s, body %s. Abstract: %s Body: %s" % (
+                    "hedges (%s)" % ", ".join(here) if here else "is flat",
+                    "hedges (%s)" % ", ".join(there) if there else "is flat",
+                    _clip(sentence), _clip(best)), _clip(sentence)))
+
+
+def check_acronyms(paper):
+    """Used before its definition, defined twice, or two expansions.
+
+    The abstract is left out: it defines its own acronyms for readers who stop
+    there, and the body is expected to define them again.
+    """
+    split = split_abstract(paper)
+    defined, used = {}, {}
+    for name, raw in paper.parts.items():
+        # Mask the abstract in the same text split_abstract searched, then
+        # strip markup. Searching plain text for the raw abstract missed it
+        # whenever the abstract held any LaTeX.
+        text = paper.text(raw)
+        if split and name == split[0] and split[2].strip():
+            at = text.find(split[2])
+            if at >= 0:
+                end = at + len(split[2])
+                text = text[:at] + re.sub(r"[^\n]", " ", text[at:end]) + text[end:]
+        if paper.is_tex:
+            text = latex_text.plain(text)
+        for m in ACRONYM_DEF_RX.finditer(text):
+            if sum(c.isupper() for c in m.group(1)) * 2 < len(m.group(1)):
+                continue
+            meaning = _expansion(text[max(0, m.start() - 160):m.start()],
+                                 m.group(1))
+            if meaning:
+                line = line_of(text, m.start())
+                defined.setdefault(m.group(1), []).append(
+                    (_reading_key(paper, name, line, m.start()), name, line,
+                     re.sub(r"s$", "", meaning)))
+        for m in ACRONYM_USE_RX.finditer(text):
+            line = line_of(text, m.start())
+            used.setdefault(m.group(1), []).append(
+                (_reading_key(paper, name, line, m.start()), name, line))
+    for acronym, defs in sorted(defined.items()):
+        defs.sort()
+        first, def_name, def_line, meaning = defs[0]
+        # The use inside "(RSD)" itself sits just after the definition point.
+        limit = first[:-1] + ((first[-1][0], first[-1][1] - 2),)
+        early = [u for u in sorted(used.get(acronym, [])) if u[0] < limit]
+        if early:
+            paper.add(early[0][1], finding(
+                "paper-acronym-order", "Acronym used before it is defined",
+                "P2", early[0][2], "%s is defined at %s:%d"
+                % (acronym, def_name, def_line), acronym))
+        meanings = sorted({d[3] for d in defs})
+        if len(meanings) > 1:
+            paper.add(defs[1][1], finding(
+                "paper-acronym-meaning", "Acronym given two expansions", "P2",
+                defs[1][2], "%s: %s" % (acronym, " / ".join(meanings)),
+                acronym))
+        elif len(defs) > 1:
+            paper.add(defs[1][1], finding(
+                "paper-acronym-twice", "Acronym defined again", "P2",
+                defs[1][2], "%s is already defined at %s:%d"
+                % (acronym, def_name, def_line), acronym))
+
+
+def check_mechanics(paper):
+    """p values, intervals, repeated paragraphs, and notes to self."""
+    seen = {}
+    for name, raw in paper.parts.items():
+        text = latex_text.plain(raw) if paper.is_tex else paper.text(raw)
+        for m in P_VALUE_RX.finditer(text):
+            if P_PARAMETER_RX.search(text[max(0, m.start() - 20):m.start()]):
+                continue
+            value = _p_value(text, m)
+            if value == 0 or value > 1:
+                paper.add(name, finding(
+                    "paper-p-value", "Impossible p value", "P1",
+                    line_of(text, m.start()),
+                    "a p value is above 0 and at most 1. Report a small one "
+                    "as p < 0.001", m.group(0)))
+        for m in CI_RX.finditer(text):
+            if YEAR_RX.match(m.group("est")):
+                continue
+            estimate = _number(m.group("est"))
+            low = _number(m.group("lo") or m.group("lo2"))
+            high = _number(m.group("hi") or m.group("hi2"))
+            if low > high or not low <= estimate <= high:
+                paper.add(name, finding(
+                    "paper-ci-estimate", "Estimate outside its own interval",
+                    "P1", line_of(text, m.start()),
+                    "%s is not between %s and %s. One of the three is wrong"
+                    % (m.group("est"), low, high), " ".join(m.group(0).split())))
+                continue
+            null = _null(text[max(0, m.start() - 80):m.start()])
+            tail = text[m.end():m.end() + 60]
+            cut = P_TAIL_RX.search(tail)
+            p = P_VALUE_RX.search(tail[:cut.start()] if cut else tail)
+            # Strictly inside: a bound printed as the null itself is rounding.
+            if (null is not None and low < null < high and p
+                    and _p_value(tail, p) < SIGNIFICANCE):
+                paper.add(name, finding(
+                    "paper-ci-null", "Interval crosses the null, p says "
+                    "significant", "P2", line_of(text, m.start()),
+                    "%s to %s includes %s, which p below %s rules out. Check "
+                    "which one is right" % (low, high, null, SIGNIFICANCE),
+                    " ".join((m.group(0) + tail[:p.end()]).split())))
+        for m in re.finditer(r"\S(?:.|\n(?![ \t]*\n))*", text):
+            key = " ".join(m.group(0).split())
+            if len(key.split()) < DUPLICATE_MIN_WORDS:
+                continue
+            line = line_of(text, m.start())
+            if key in seen:
+                paper.add(name, finding(
+                    "paper-duplicate-paragraph", "Paragraph appears twice", "P1",
+                    line, "the same paragraph is at %s:%d" % seen[key],
+                    key[:60]))
+            else:
+                seen[key] = (name, line)
+        prose = (latex_text.mask(raw) if paper.is_tex
+                 else TABLE_ROW_RX.sub("", paper.text(raw)))
+        for m in TODO_RX.finditer(prose):
+            paper.add(name, finding(
+                "paper-todo-marker", "Note to self left in the text", "P1",
+                line_of(prose, m.start()), "finish it or cut it", m.group(0)))
+        for m in RESIDUE_RX.finditer(prose):
+            paper.add(name, finding(
+                "paper-process-residue", "Drafting residue in the text", "P1",
+                line_of(prose, m.start()),
+                "a note about how the text was made, not part of it",
+                m.group(0)))
+        for m in FLOAT_POSITION_RX.finditer(prose):
+            paper.add(name, finding(
+                "paper-float-position", "Table or figure placed by position",
+                "P2", line_of(prose, m.start()),
+                "refer to it by number, since a float can move", m.group(0)))
+    split = split_abstract(paper)
+    if split and len(split[2].split()) >= 50:
+        name, start, abstract, _ = split
+        clean = latex_text.plain(abstract) if paper.is_tex else abstract
+        if not RESULT_RX.search(clean):
+            paper.add(name, finding(
+                "paper-abstract-no-result", "Abstract states no result", "P2",
+                start + abstract[:len(abstract) - len(abstract.lstrip())]
+                .count("\n"),
+                "say what was found, with a number if there is one"))
+
+
 # ---------------------------------------------------------------------------
 # --against: what a revision may not lose
 # ---------------------------------------------------------------------------
@@ -605,7 +1046,7 @@ def run_engine(paper, use_voice, voice_rules, ste):
 
 
 def check_paper(main, bib_paths=(), against=None, use_voice=True,
-                voice_rules=None, no_ste=False):
+                voice_rules=None, no_ste=False, arxiv=False):
     """(paper, voice name). The whole battery, without the network."""
     paper = Paper(main, bib_paths)
     if paper.is_tex:
@@ -614,8 +1055,17 @@ def check_paper(main, bib_paths=(), against=None, use_voice=True,
         check_markdown_citations(paper)
     check_abstract_numbers(paper)
     check_claims(paper)
+    check_mechanics(paper)
+    check_acronyms(paper)
+    check_abstract_hedges(paper)
+    check_table_numbers(paper)
     if against:
         check_against(paper, Paper(against, bib_paths))
+    if arxiv:
+        # Venue rules run only when asked. A paper bound elsewhere does not
+        # need to hear about arXiv's file names.
+        import arxiv_rules
+        arxiv_rules.check(paper)
     voice = run_engine(paper, use_voice, voice_rules,
                        "off" if no_ste else "mechanical")
     return paper, voice
@@ -679,6 +1129,7 @@ def main():
         "python3 paper_check.py main.tex --check",
         "python3 paper_check.py new/main.tex --against old/main.tex",
         "python3 paper_check.py main.tex --lookup",
+        "python3 paper_check.py main.tex --arxiv",
     ]
     ap = cli_error.LLMArgumentParser(
         description=__doc__,
@@ -695,6 +1146,10 @@ def main():
     ap.add_argument("--lookup", action="store_true",
                     help="ask Crossref and arXiv whether each reference exists. "
                          "Sends identifiers and titles over the network")
+    ap.add_argument("--arxiv", action="store_true",
+                    help="also check arXiv's TeX submission rules: file names, "
+                         "paths, figure formats, generated files, abstract "
+                         "length")
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     ap.add_argument("--no-voice", action="store_true",
                     help="apply no voice profile")
@@ -717,7 +1172,8 @@ def main():
     try:
         paper, voice = check_paper(
             args.path, args.bib, args.against, use_voice=not args.no_voice,
-            voice_rules=args.voice_rules, no_ste=args.no_ste)
+            voice_rules=args.voice_rules, no_ste=args.no_ste,
+            arxiv=args.arxiv)
     except (OSError, UnicodeDecodeError, voices_mod.VoiceError) as exc:
         print(cli_error.format_file_error(
             "paper_check.py", args.path, "path", expected_type="readable file",
@@ -747,7 +1203,10 @@ def main():
             "main": paper.main,
             "counts": total,
             "notes": paper.notes,
-            "files": [{"file": name, "findings": paper.findings[name]}
+            # Hashed from the bytes the checks read, so a saved result names
+            # the exact text it judged.
+            "files": [{"file": name, "sha256": paper.digests.get(name),
+                       "findings": paper.findings[name]}
                       for name in sorted(paper.findings)],
             "lookup": rows,
         }, indent=2))

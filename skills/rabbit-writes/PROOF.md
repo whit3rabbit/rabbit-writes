@@ -19,12 +19,12 @@ Run it from `skills/rabbit-writes/`. It covers every row in the table below, inc
 
 Every number below was measured against a particular pattern catalogue, and the heading says which one. `scan.py --json` reports `lexicon_version` and `registers_version` alongside the findings, and `scripts/validate.py` fails when this heading and `lexicon.json` disagree. A table of scores with no version on it is archaeology: somebody has to guess which catalogue produced it, and the guess is usually wrong.
 
-## Result (v0.1.0, lexicon 7, registers 4, measured 27 August 2026, nineteenth pass)
+## Result (v0.1.0, lexicon 9, registers 4, measured 13 December 2026, twentieth pass)
 
 | File | Words | P0 | P1 | P2 | Burstiness | MATTR | Em dash / 1k |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `SKILL.md` | 4,999 | 0 | 0 | 0 | 0.54 | 0.71 | 0.0 |
-| `PROOF.md` | 9,584 | 0 | 0 | **3** | 0.56 | 0.72 | 0.0 |
+| `SKILL.md` | 5,137 | 0 | 0 | 0 | 0.54 | 0.72 | 0.0 |
+| `PROOF.md` | 9,588 | 0 | 0 | **3** | 0.57 | 0.72 | 0.0 |
 | `references/patterns.md` | 4,074 | **5** | **17** | **4** | 0.71 | 0.77 | 1.7 |
 | `references/false-positives.md` | 892 | 0 | 0 | 0 | 0.73 | 0.79 | 0.0 |
 | `references/injection.md` | 883 | 0 | 0 | **9** | 0.65 | 0.71 | 0.0 |
@@ -33,7 +33,7 @@ Every number below was measured against a particular pattern catalogue, and the 
 | `references/craft.md` | 1,069 | 0 | 0 | **7** | 0.72 | 0.77 | 0.0 |
 | `references/checklist.md` | 755 | 0 | 0 | 0 | 0.51 | 0.73 | 0.0 |
 | `references/ste.md` | 1,260 | 0 | 0 | 0 | 0.61 | 0.70 | 0.0 |
-| `references/forms/abstract.md` | 571 | 0 | 0 | **5** | 0.71 | 0.71 | 0.0 |
+| `references/forms/abstract.md` | 557 | 0 | 0 | **5** | 0.69 | 0.71 | 0.0 |
 | `references/forms/blog.md` | 400 | 0 | 0 | **4** | 0.86 | 0.71 | 0.0 |
 | `references/forms/case-study.md` | 498 | 0 | 0 | **8** | 0.71 | 0.70 | 0.0 |
 | `references/forms/chat.md` | 489 | 0 | 0 | **4** | 0.86 | 0.70 | 0.0 |
@@ -60,14 +60,14 @@ Every number below was measured against a particular pattern catalogue, and the 
 | `references/citations/ieee.md` | 671 | 0 | 0 | 0 | 0.68 | 0.70 | 0.0 |
 | `references/citations/mla9.md` | 685 | 0 | 0 | 0 | 0.68 | 0.69 | 0.0 |
 | `voices/whit3rabbit.md` | 1,558 | 0 | 0 | **10** | 0.68 | 0.78 | 0.0 |
-| `../voice-setup/SKILL.md` | 3,862 | 0 | 0 | 0 | 0.57 | 0.72 | 0.0 |
+| `../voice-setup/SKILL.md` | 3,859 | 0 | 0 | 0 | 0.57 | 0.72 | 0.0 |
 | `../rabbit-readme-improver/SKILL.md` | 2,573 | 0 | 0 | 0 | 0.58 | 0.73 | 0.0 |
-| `../rabbit-reads/SKILL.md` | 1,300 | 0 | 0 | 0 | 0.64 | 0.70 | 0.0 |
-| `../rabbit-rewrites/SKILL.md` | 537 | 0 | 0 | **8** | 0.59 | 0.80 | 0.0 |
+| `../rabbit-reads/SKILL.md` | 1,287 | 0 | 0 | 0 | 0.58 | 0.69 | 0.0 |
+| `../rabbit-rewrites/SKILL.md` | 629 | 0 | 0 | **8** | 0.54 | 0.79 | 0.0 |
 
 **Every P2 in the `references/forms/` rows is the same finding:** a bold list label ending in a period, which is how `references/craft.md` has always written its own bullets and why it carries seven. The rule is skipped in the `docs` register and these rows are measured with no register at all, which is what the reproduce command above does.
 
-## The counted STE band, nineteenth pass
+## The counted STE band, twentieth pass
 
 The five counted checks run in every scan now, so this is the same sweep with the flag left off. Only the files that raise something are listed, and the register is the default `blog`, whose allowances (6 sentence findings of each kind, 2 semicolons, 1 condition, 1 paragraph) come off the top of every file before it reaches this table.
 
@@ -84,7 +84,7 @@ done
 | File | Sentence, procedural | Sentence, descriptive | Condition order | Semicolon |
 |---|---:|---:|---:|---:|
 | `SKILL.md` | 19 | 0 | 0 | 0 |
-| `PROOF.md` | 55 | 107 | 0 | 0 |
+| `PROOF.md` | 55 | 114 | 0 | 0 |
 | `references/patterns.md` | 0 | 0 | 0 | 5 |
 | `references/false-positives.md` | 0 | 1 | 0 | 0 |
 | `references/voice.md` | 0 | 2 | 0 | 0 |
@@ -93,11 +93,11 @@ done
 | `voices/whit3rabbit.md` | 1 | 0 | 0 | 0 |
 | `../voice-setup/SKILL.md` | 11 | 0 | 0 | 0 |
 | `../rabbit-readme-improver/SKILL.md` | 4 | 0 | 0 | 0 |
-| **Total, 41 files** | **92** | **110** | **0** | **5** |
+| **Total, 41 files** | **92** | **117** | **0** | **5** |
 
 **Rule 6.6 raises nothing in any of these files.** Not one prose paragraph in the plugin runs past six sentences, the active voice's own cap of five doing its work. The column worth publishing here is the empty one: a check that fires on nothing here is a check whose cost is nothing here.
 
-**202 of the 207 are sentence length, and two documents carry 181 of them.** This file and `SKILL.md` are dense reference prose written in long sentences on purpose, the length the active voice's `max_avg_sentence_words: 22` measures and permits. The aerospace caps are 20 and 25 words for a maintenance manual read under time pressure by somebody whose first language may not be English. Publishing the number rather than tuning it away is the point: a writer who wants those sentences split has a list, and one who does not has `--no-ste` and a register cell.
+**209 of the 214 are sentence length, and two documents carry 188 of them.** This file and `SKILL.md` are dense reference prose written in long sentences on purpose, the length the active voice's `max_avg_sentence_words: 22` measures and permits. The aerospace caps are 20 and 25 words for a maintenance manual read under time pressure by somebody whose first language may not be English. Publishing the number rather than tuning it away is the point: a writer who wants those sentences split has a list, and one who does not has `--no-ste` and a register cell.
 
 The 5 semicolons in `references/patterns.md` have the explanation its 5 P0s have: a catalogue of the marks it bans quotes them in before-and-after examples.
 
@@ -534,7 +534,7 @@ The fixtures are hand-written, not drawn from a provenance-labeled corpus. Two s
 
 The harness for it now exists, in `docs/detector-corpus/` and `scripts/detector-corpus/`. It takes samples with an archive capture proving they predate 2022-11-30, stores a SHA-256 rather than the prose, refuses a human label dated after the cutoff, excludes any sample whose text no longer matches its hash, and reports the P0 false-positive rate per register with a Wilson interval. Run `python3 scripts/detector-corpus/score.py` to see it.
 
-**The generated half is no longer empty.** Thirty attributed samples sit in the manifest: pull-request bodies carrying the literal Claude Code footer, pinned by commit sha and row in `louisabraham/load-bearing`, gathered by `scripts/claude-vocab-research/05_pick_pr_samples.py` and reviewed before registration. Measured at the nineteenth pass, lexicon 7:
+**The generated half is no longer empty.** Thirty attributed samples sit in the manifest: pull-request bodies carrying the literal Claude Code footer, pinned by commit sha and row in `louisabraham/load-bearing`, gathered by `scripts/claude-vocab-research/05_pick_pr_samples.py` and reviewed before registration. Measured at the twentieth pass, lexicon 9, and unchanged from lexicon 7:
 
 | Band | Flagged | Rate | 95% interval |
 |---|---:|---:|---|

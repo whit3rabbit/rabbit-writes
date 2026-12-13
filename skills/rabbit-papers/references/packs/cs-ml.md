@@ -24,5 +24,10 @@ These conventions sit on top of the general section files. The venue outranks th
 ## Around the paper
 
 - Code and data availability, stated even when the answer is no.
-- Under double-blind review, cite your own earlier work in the third person and check links, acknowledgments, and file metadata for names. The checker does not look for these.
+- Under double-blind review, cite your own earlier work in the third person. Before submitting, check each of these for names, and the checker looks for none of them:
+  - author and affiliation fields, including those in the class options and `\thanks`
+  - home directory paths in code listings, figure files, and error output
+  - "our previous work", "as we showed in", and acknowledgments
+  - links to personal or lab repositories, and their commit history
+  - PDF metadata, figure file metadata, and the source files of an arXiv upload
 - Appendices hold detail, and the main text has to stand without them.

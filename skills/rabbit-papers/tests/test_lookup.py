@@ -16,7 +16,8 @@ ENTRY = ('<entry><id>http://arxiv.org/abs/%s</id><title>%s</title>'
          '<published>%d-06-12T00:00:00Z</published>'
          '<author><name>%s</name></author></entry>')
 
-WORK = {"title": ["Deep learning"], "author": [{"family": "LeCun"}],
+WORK = {"title": ["Deep learning"], "author": [
+    {"family": "LeCun"}, {"family": "Bengio"}, {"family": "Hinton"}],
         "issued": {"date-parts": [[2015]]}}
 
 
@@ -57,7 +58,7 @@ def test_a_doi_with_matching_details_is_found():
     index = Index(("/works/10.1038%2Fnature14539", reply(WORK)))
     (verdict, _), = index.run(entry(
         "a", doi="https://doi.org/10.1038/nature14539", title="{Deep} Learning",
-        author="LeCun, Yann and Bengio, Yoshua", year="2015"))
+        author="LeCun, Yann and Bengio, Yoshua and Hinton, Geoffrey", year="2015"))
     assert verdict == "found"
 
 
@@ -129,9 +130,53 @@ def test_only_identifiers_and_titles_leave_the_machine():
 
 
 def test_requests_are_spaced():
-    index = Index(("/works/", reply(WORK)))
+    # Each DOI lookup is followed by one update search, which is a query.
+    index = Index(("/works/", reply(WORK)), ("filter=", reply({"items": []})))
     index.run(entry("a", doi="10.1000/a"), entry("b", doi="10.1000/b"))
-    assert index.slept == [lookup.DOI_GAP]
+    assert index.slept == [lookup.QUERY_GAP, lookup.DOI_GAP,
+                           lookup.QUERY_GAP], index.slept
+
+
+def notices(*items):
+    """A Crossref update search reply: (notice DOI, updated DOI, type)."""
+    return reply({"items": [{"DOI": notice, "update-to": [
+        {"DOI": target, "type": kind}]} for notice, target, kind in items]})
+
+
+def test_a_retraction_notice_for_the_cited_doi_is_retracted():
+    cases = [
+        # (update search reply, expected verdict, text the detail carries)
+        (notices(("10.1038/notice1", "10.1038/NATURE14539", "retraction")),
+         "retracted", "10.1038/notice1"),
+        (notices(("10.1038/fix", "10.1038/nature14539", "correction")),
+         "found", "Updated by: correction"),
+        (notices(("10.1038/other", "10.1038/nature99999", "retraction")),
+         "found", "by DOI"),
+        ((429, b""), "found", "Retraction not checked"),
+    ]
+    for answer, want, text in cases:
+        index = Index(("filter=updates", answer),
+                      ("/works/10.1038%2Fnature14539", reply(WORK)))
+        (verdict, detail), = index.run(entry(
+            "a", doi="10.1038/nature14539", title="Deep learning",
+            author="LeCun, Yann and others", year="2015"))
+        assert verdict == want and text in detail, (want, verdict, detail)
+        assert "filter=updates%3A10.1038%2Fnature14539" in index.urls[-1]
+
+
+def test_an_exact_title_match_is_checked_and_a_near_one_is_not():
+    work = dict(WORK, DOI="10.1038/nature14539")
+    retracted = notices(("10.1/n", "10.1038/nature14539", "retraction"))
+    exact = Index(("filter=updates", retracted),
+                  ("query.bibliographic", reply({"items": [work]})))
+    (verdict, _), = exact.run(entry("a", title="Deep learning", year="2015"))
+    assert verdict == "retracted"
+    near = Index(("filter=updates", retracted),
+                 ("query.bibliographic", reply({"items": [work]})),
+                 ("search_query", feed()))
+    (verdict, _), = near.run(entry("a", title="Deep learning", year="2019"))
+    assert verdict == "mismatch"
+    assert not any("filter=" in url for url in near.urls), near.urls
 
 
 def test_a_redirect_off_the_index_is_refused():
@@ -149,3 +194,83 @@ def test_a_feed_with_a_doctype_is_refused():
     (verdict, _), = Index(("id_list=", bomb)).run(entry("a",
                                                         eprint="1706.03762"))
     assert verdict == "unknown"
+
+
+def test_the_whole_author_list_is_compared():
+    cases = [
+        # (bib author field, verdict, text the detail carries)
+        ("LeCun, Y. and Bengio, Y. and Hinton, G.", "found", "by DOI"),
+        ("Yann LeCun and Yoshua Bengio and others", "found", "by DOI"),
+        ("LeCun, Y. and Bengio, Y.", "mismatch", "author count (3)"),
+        ("LeCun, Y. and Hinton, G. and Bengio, Y.", "mismatch", "author order"),
+        ("LeCun, Y. and Bengio, Y. and Smith, J.", "mismatch",
+         "author 3 (hinton)"),
+    ]
+    for author, want, text in cases:
+        index = Index(("/works/10.1038%2Fnature14539", reply(WORK)),
+                      ("filter=", reply({"items": []})))
+        (verdict, detail), = index.run(entry(
+            "a", doi="10.1038/nature14539", title="Deep learning",
+            author=author, year="2015"))
+        assert verdict == want and text in detail, (author, verdict, detail)
+
+
+def test_a_preprint_with_a_published_version_says_so():
+    published = (200, (
+        '<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom" '
+        'xmlns:arxiv="http://arxiv.org/schemas/atom"><entry>'
+        '<id>http://arxiv.org/abs/1706.03762v7</id>'
+        '<title>Attention Is All You Need</title>'
+        '<published>2017-06-12T00:00:00Z</published>'
+        '<author><name>Ashish Vaswani</name></author>'
+        '<arxiv:doi>10.5555/neurips.2017</arxiv:doi></entry></feed>').encode())
+    (verdict, detail), = Index(("id_list=", published)).run(entry(
+        "a", eprint="1706.03762", title="Attention is all you need",
+        author="Vaswani, Ashish", year="2017"))
+    assert verdict == "found" and "Published as 10.5555/neurips.2017" in detail
+
+    # Crossref marks a posted preprint with the DOI it became. Citing that DOI
+    # already is the version of record, so nothing is said.
+    posted = dict(WORK, relation={"is-preprint-of": [
+        {"id-type": "doi", "id": "10.1038/published"}]})
+    for cited, note in (("10.1101/2020.01.01", True),
+                        ("10.1038/published", False)):
+        index = Index(("filter=", reply({"items": []})),
+                      ("/works/", reply(posted)))
+        (verdict, detail), = index.run(entry(
+            "a", doi=cited, title="Deep learning",
+            author="LeCun, Y. and Bengio, Y. and Hinton, G.", year="2015"))
+        assert verdict == "found", detail
+        assert ("Published as 10.1038/published" in detail) == note, detail
+
+
+def test_a_withdrawal_is_retracted_and_a_journal_entry_hears_no_version_advice():
+    index = Index(("filter=updates", notices(
+        ("10.1038/w1", "10.1038/nature14539", "withdrawal"))),
+        ("/works/10.1038%2Fnature14539", reply(WORK)))
+    (verdict, detail), = index.run(entry(
+        "a", doi="10.1038/nature14539", title="Deep learning",
+        author="LeCun, Yann and others", year="2015"))
+    assert verdict == "retracted" and "withdrawal notice 10.1038/w1" in detail
+
+    published = (200, (
+        '<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom" '
+        'xmlns:arxiv="http://arxiv.org/schemas/atom"><entry>'
+        '<id>http://arxiv.org/abs/1706.03762v7</id>'
+        '<title>Attention Is All You Need</title>'
+        '<published>2017-06-12T00:00:00Z</published>'
+        '<author><name>Ashish Vaswani</name></author>'
+        '<arxiv:doi>10.5555/neurips.2017</arxiv:doi></entry></feed>').encode())
+    cases = [
+        # (venue fields, whether the published version is named)
+        ({"booktitle": "Advances in Neural Information Processing Systems"},
+         False),
+        ({"journal": "arXiv preprint arXiv:1706.03762"}, True),
+        ({}, True),
+    ]
+    for venue, note in cases:
+        (verdict, detail), = Index(("id_list=", published)).run(entry(
+            "a", eprint="1706.03762", title="Attention is all you need",
+            author="Vaswani, Ashish", year="2017", **venue))
+        assert verdict == "found", detail
+        assert ("Published as" in detail) == note, (venue, detail)

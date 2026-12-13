@@ -550,6 +550,47 @@ def test_the_two_install_paths_drifting_apart_is_reported():
         assert s.reported("would behave differently"), str(validate.problems)
 
 
+# --------------------------------------------------------------------------
+# the trigger evals
+# --------------------------------------------------------------------------
+
+TRIGGER = os.path.join("evals", "rewrites-not-writes", "case.yaml")
+
+
+def test_the_trigger_check_passes_the_shipped_cases():
+    with sandbox():
+        validate.check_trigger_evals()
+        assert not validate.problems, str(validate.problems)
+
+
+def test_a_trigger_case_naming_a_renamed_skill_is_reported():
+    """A "must not load" grader on a skill that no longer exists passes
+    forever, which is the failure this check is for."""
+    with sandbox() as s:
+        s.edit(TRIGGER, "rabbit-writes(?![-\\\\w:])", "rabbit-write(?![-\\\\w:])")
+        validate.check_trigger_evals()
+        assert s.reported("does not exist"), str(validate.problems)
+
+
+def test_a_skill_no_case_expects_to_load_is_reported():
+    with sandbox() as s:
+        s.edit(TRIGGER, '"name": "loads-rabbit-rewrites",',
+               '"name": "loads-rabbit-rewrites", "min": 0, "max": 0, '
+               '"arm": "both",')
+        validate.check_trigger_evals()
+        assert s.reported("expects rabbit-rewrites to load"), \
+            str(validate.problems)
+
+
+def test_a_must_not_load_grader_left_display_only_is_reported():
+    """Without arm both, the ablation run reports the grader and scores
+    nothing."""
+    with sandbox() as s:
+        s.edit(TRIGGER, '"arm": "both"', '"arm": "with-only"')
+        validate.check_trigger_evals()
+        assert s.reported("arm both"), str(validate.problems)
+
+
 TESTS = [(name, fn) for name, fn in sorted(globals().items())
          if name.startswith("test_") and callable(fn)]
 

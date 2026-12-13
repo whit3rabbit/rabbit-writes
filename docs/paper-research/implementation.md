@@ -2,6 +2,14 @@
 
 Source list: [O0000-code/awesome-academic-skills](https://github.com/O0000-code/awesome-academic-skills), read on 2026-12-13. It links 216 repositories. 214 cloned and 2 are gone (`snl-ucsb/paper-writing-skill`, `jaechang-hits/SciAgent-Skills`). One writeup per repository sits in [awesome-skills/](awesome-skills/INDEX.md).
 
+## Status
+
+- Done in 11570d9: steps 1 and 2 of the suggested order, the meaning drift guard.
+- Done after it: every item below except three. The checks are calibrated on the 19-paper corpus, and `skills/rabbit-papers/CLAUDE.md` records the counts.
+- The five vocabulary words are in lexicon 9. No corpus contains them, so they catch nothing measured yet.
+- Not done, on purpose: a Chinese lexicon is a separate project.
+- Built but not measured: the trigger cases under `evals/` have never had a full run, and the review pass is not part of the seeded benchmark.
+
 ## Bottom line
 
 Most of the list is generic. The reviewers rated 7 repositories high, 62 medium, 134 low, and 11 none.

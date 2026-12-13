@@ -24,6 +24,7 @@ python3 scripts/package_skills.py                        # package 7 isolated sk
 python3 scripts/test_package_skills.py                   # extract each zip outside the repo and run what it ships, the same battery over a loose plugin-layout copy, and the clawhub folders against the zips
 python3 scripts/publish_clawhub.py --dry-run             # human-run only, never in CI (the script exits 1 under CI): rebuild each clawhub folder through its gate and print the clawhub argv
 claude plugin validate .                             # marketplace manifest only, and it never reads $schema
+claude plugin eval . --tag trigger --ablation none    # human-run only: the near-miss trigger cases in evals/, real model sessions on your credential
 ```
 
 The engine suite runs about 2:20 now, past a 120-second command timeout, so background it or raise the limit rather than watching it get killed. `run.py -k <substring>` while iterating: the corpus-wide tests in `test_verify.py` and `test_stylometry.py` are most of the wall clock, and everything else finishes in seconds.

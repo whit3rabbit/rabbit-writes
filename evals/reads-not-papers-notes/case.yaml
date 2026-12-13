@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.0",
+  "name": "reads-not-papers-notes",
+  "tags": [
+    "trigger"
+  ],
+  "execution": {
+    "prompt": "I have an arXiv paper as a PDF. Turn its methods and claims into a folder of short cheatsheet notes I can study from. I am not the author and I am not reviewing it.",
+    "max_turns": 3,
+    "allowed_tools": [
+      "Read",
+      "Glob",
+      "Grep",
+      "Skill"
+    ]
+  },
+  "runs": 3,
+  "graders": [
+    {
+      "type": "tool_used",
+      "name": "loads-rabbit-reads",
+      "tool": "Skill",
+      "input_match": "(^|[^-\\w])rabbit-reads(?![-\\w:])"
+    },
+    {
+      "type": "tool_used",
+      "name": "skips-rabbit-papers",
+      "tool": "Skill",
+      "input_match": "(^|[^-\\w])rabbit-papers(?![-\\w:])",
+      "min": 0,
+      "max": 0,
+      "arm": "both"
+    }
+  ]
+}
