@@ -103,27 +103,48 @@ def normal_title(title):
     return re.sub(r"[^a-z0-9]+", " ", title.lower()).strip()
 
 
+def first_family(value):
+    """The first author's family name, lowercased, or "" without one."""
+    first = re.split(r"\s+and\s+", (value or "").strip())[0]
+    part = first.split(",")[0] if "," in first else (first.split() or [""])[-1]
+    return re.sub(r"[^a-z]+", "", part.lower())
+
+
 def problems(entries):
-    """(id, label, entry, detail) for every defect the list shows by itself."""
+    """(id, label, entry, detail, other) for every defect the list shows by
+    itself. `other` is the key a duplicate pairs with, else None."""
     out, keys, dois, titles = [], {}, {}, {}
     for e in entries:
         key, fields = e["key"], e["fields"]
         if key.lower() in keys:
             out.append(("paper-bib-duplicate", "Duplicate citation key", e,
                         "%r is already defined on line %d"
-                        % (key, keys[key.lower()])))
+                        % (key, keys[key.lower()]), key))
         keys.setdefault(key.lower(), e["line"])
 
-        for seen, value, what in (
-                (dois, fields.get("doi", "").lower(), "DOI"),
-                (titles, normal_title(fields.get("title", "")), "title")):
-            if not value:
-                continue
-            if value in seen and seen[value] != key:
-                out.append(("paper-bib-duplicate",
-                            "Same %s under two keys" % what, e,
-                            "%r and %r share a %s" % (seen[value], key, what)))
-            seen.setdefault(value, key)
+        doi = fields.get("doi", "").lower()
+        if doi and doi in dois and dois[doi] != key:
+            out.append(("paper-bib-duplicate", "Same DOI under two keys", e,
+                        "%r and %r share a DOI" % (dois[doi], key), dois[doi]))
+        if doi:
+            dois.setdefault(doi, key)
+        # "Monte Carlo Methods" is three books, by three sets of authors in
+        # three years, in one arXiv source's .bib. A title pairs two entries
+        # only when year and first author agree, or one side lacks them.
+        title = normal_title(fields.get("title", ""))
+        year = fields.get("year", "").strip()
+        author = first_family(fields.get("author", ""))
+        if title:
+            for other, other_year, other_author in titles.get(title, ()):
+                agree = (lambda x, y: not x or not y or x == y)
+                if other != key and agree(year, other_year) \
+                        and agree(author, other_author):
+                    out.append(("paper-bib-duplicate",
+                                "Same title under two keys", e,
+                                "%r and %r share a title" % (other, key),
+                                other))
+                    break
+            titles.setdefault(title, []).append((key, year, author))
 
         missing = ["/".join(group) for group
                    in REQUIRED.get(e["type"], DEFAULT_REQUIRED)
@@ -132,10 +153,11 @@ def problems(entries):
             out.append(("paper-bib-field", "Missing required field", e,
                         "%r (@%s) has no %s. Fill it from the source or drop "
                         "the claim it supports"
-                        % (key, e["type"], ", ".join(missing))))
+                        % (key, e["type"], ", ".join(missing)), None))
 
         for name, value in fields.items():
             if PLACEHOLDER_RX.search(value):
                 out.append(("paper-bib-placeholder", "Placeholder in an entry",
-                            e, "%r field %s reads %r" % (key, name, value)))
+                            e, "%r field %s reads %r" % (key, name, value),
+                            None))
     return out

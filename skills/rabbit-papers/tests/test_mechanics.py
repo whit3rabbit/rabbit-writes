@@ -313,3 +313,62 @@ def test_json_hashes_the_bytes_that_were_checked():
                                  "--no-voice").stdout)
     digests = {f["file"]: f["sha256"] for f in payload["files"]}
     assert digests["main.tex"] == hashlib.sha256(body.encode()).hexdigest()
+
+
+def test_table_corpus_forms_stay_quiet():
+    """From the 19 PLOS papers with their tables kept (35 tables): a caption
+    naming its own table, a sentence that also cites a figure, a software
+    version, and a table cell using an acronym the body defines later."""
+    def table_numbers(found):
+        return [f for f in found if f[0] == "paper-table-number"]
+    quiet = [
+        MD_TABLE.replace("Table 2: Accuracy by method.",
+                         "Table 2: Accuracy by method (n = 126)."),
+        MD_TABLE + "\nIn Table 2 and Fig 3, 97.43% of runs passed.",
+        MD_TABLE + "\nData were analyzed using SPSS 26.0 (Table 2).",
+    ]
+    for body in quiet:
+        assert table_numbers(md(body)) == [], (body, md(body))
+    # Still loud: the number is in neither the table nor a figure.
+    assert len(table_numbers(md(MD_TABLE + "\nIn Table 2, ours reaches 95.1."))) == 1
+    table = ("Table 1: Goals.\n\n| Goal | Share |\n|---|---|\n| SDG 3 | 40 |\n\n"
+             "Each Sustainable Development Goal (SDG) was coded.")
+    found = [f for f in md(table) if f[0].startswith("paper-acronym")]
+    assert found == [], found
+
+
+def test_arxiv_source_forms_stay_quiet():
+    """From 18 arXiv sources: a theorem restated in an appendix, captions
+    shared across a figure series (\\caption and \\captionof), an equation
+    repeated in a proof, L_P beside a rule width, and a bibliography that is
+    only a .bbl. Each was a false finding before."""
+    theorem = "\\begin{theorem}\\label{t%d}" + PARAGRAPH + "\\end{theorem}"
+    caption = ("\\begin{figure}\\caption{" + PARAGRAPH + "}\\label{f%d}"
+               "\\end{figure}\nFigure~\\ref{f%d}.")
+    captionof = "\\captionof{table}{" + PARAGRAPH + "}\\label{x%d}\n\\ref{x%d}"
+    equation = "\\begin{equation}a + b = c\\end{equation}"
+    bodies = [
+        "\n\n".join([theorem % 1, theorem % 2]),
+        "\n\n".join([caption % (1, 1), caption % (2, 2)]),
+        "\n\n".join([captionof % (1, 1), captionof % (2, 2)]),
+        "\n\n".join([equation, equation]),
+        r"$\mathcal{L}_P=\{\rule{1.6mm}{1.6mm}\}$",
+    ]
+    for body in bodies:
+        assert mechanics(tex(body)) == [], (body, tex(body))
+    # A prose paragraph said twice still reports.
+    assert ids(tex(PARAGRAPH + "\n\n" + PARAGRAPH)) >= {"paper-duplicate-paragraph"}
+    bbl_only = {"main.tex": MAIN % "See \\cite{lee2020}.\n\\bibliography{refs}",
+                "main.bbl": "\\bibitem{lee2020} A.\n"}
+    assert ids(check(bbl_only)) & {"paper-input-missing", "paper-cite-undefined",
+                                   "paper-no-bibliography"} == set()
+    assert "paper-cite-undefined" in ids(check(dict(bbl_only, **{
+        "main.tex": MAIN % "See \\cite{gone}.\n\\bibliography{refs}"})))
+
+
+def test_an_acronym_in_a_latex_table_is_not_a_use():
+    body = ("\\begin{table}\\caption{Goals.}\\label{t1}\\begin{tabular}{l}"
+            "SDG 3\\end{tabular}\\end{table}\n\nTable~\\ref{t1} lists them. "
+            "Each Sustainable Development Goal (SDG) was coded.")
+    found = [f for f in tex(body) if f[0].startswith("paper-acronym")]
+    assert found == [], found

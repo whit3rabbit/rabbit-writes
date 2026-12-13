@@ -60,9 +60,23 @@ def test_bib_defects_are_reported_against_the_bib():
                  "year={2021}, note={TBD}}\n"
                  "@misc{smith, title={Other}}\n")
     found = check(paper(bib=bib))
-    assert ids(found) == {"paper-bib-uncited", "paper-bib-duplicate",
-                          "paper-bib-field", "paper-bib-placeholder"}, found
+    assert ids(found) == {"paper-bib-uncited", "paper-bib-duplicate"}, found
     assert {f[1] for f in found} == {"refs.bib"}, found
+    # The placeholder and the missing journal are in 'spare', which nothing
+    # cites, so the bibliography never prints them. Cited, they report.
+    cited = check(paper(bib=bib.replace("{spare,", "{smith2,"),
+                        main=MAIN.replace(r"\end{document}",
+                                          "\\cite{smith2}\n\\end{document}")))
+    assert ids(cited) >= {"paper-bib-placeholder", "paper-bib-field"}, cited
+
+
+def test_a_shared_bib_reports_uncited_once_and_skips_their_defects():
+    """Measured on 18 arXiv sources: one paper's shared .bib gave 1843
+    uncited and 315 duplicate or missing-field P1s, none of them printed."""
+    spare = "".join("@article{spare%d, title={Same}, note={TODO}}\n" % n
+                    for n in range(8))
+    found = check(paper(bib=BIB + spare))
+    assert [f[0] for f in found] == ["paper-bib-uncited"], found
 
 
 def test_abstract_number_absent_from_the_body():
@@ -142,3 +156,32 @@ def test_bad_path_exits_2():
     with tree(paper()) as root:
         proc = run(root, "nope.tex")
     assert proc.returncode == 2, proc.stdout
+
+
+def test_a_duplicate_pair_reports_only_when_both_are_cited_and_years_agree():
+    def found(year, cited):
+        bib = BIB + ("@article{again, author={A. Smith}, title={A study of "
+                     "things}, journal={J}, year={%s}}\n" % year)
+        main = MAIN.replace(r"\end{document}", cited + "\n\\end{document}")
+        return [f for f in check(paper(main=main, bib=bib))
+                if f[0] == "paper-bib-duplicate"]
+    assert len(found("2020", r"\cite{again}")) == 1
+    assert found("2020", "") == []                 # the copy never prints
+    assert found("2008", r"\cite{again}") == []    # a different work
+    # Same title and year, another first author: a different work.
+    bib = BIB + ("@article{again, author={Jones, B.}, title={A study of "
+                 "things}, journal={J}, year={2020}}\n")
+    main = MAIN.replace(r"\end{document}", "\\cite{again}\n\\end{document}")
+    assert [f for f in check(paper(main=main, bib=bib))
+            if f[0] == "paper-bib-duplicate"] == []
+
+
+def test_a_reference_typed_into_the_abstract_is_not_a_result():
+    """arXiv abstracts take no \\cite, so authors type the reference in."""
+    for ref in ("[SIAM J. Optim., 2025]", "[Martinez et al. Front. Neurosci. 19]"):
+        main = MAIN.replace("3 datasets.", "3 datasets, extending " + ref + ".")
+        found = check(paper(main=main))
+        assert found == [], (ref, found)
+    # An interval in brackets is still a number the body must state.
+    main = MAIN.replace("3 datasets.", "3 datasets [95\\% CI 91.0-97.1].")
+    assert ids(check(paper(main=main))) == {"paper-abstract-number"}

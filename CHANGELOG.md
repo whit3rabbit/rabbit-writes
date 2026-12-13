@@ -72,6 +72,17 @@ An eleventh pass adds a seventh skill, `rabbit-papers`, for research papers, tea
 - `new_paper.py` starts a paper in LaTeX or Markdown from a form's slots,
   each a `[MISSING: ...]` gap, and never overwrites. `SKILL.md` opens with
   three entry points: start a paper, change one, or check one.
+- Calibrated on two new corpora: the 19 PLOS papers with their 35 tables kept,
+  and 18 CC BY 4.0 arXiv LaTeX sources that arXiv built. Uncited `.bib`
+  entries are one P2 per file, since the bibliography prints only cited ones
+  (4010 per-entry P1s before). Entry defects count only on cited entries.
+  A duplicate needs both keys cited. A shared title also needs the same year
+  and first author. A `.bbl` beside the main file counts as the
+  bibliography. Theorems restated in an appendix, captions, and equations are
+  not repeated paragraphs. A table caption, a figure cited beside the table,
+  and a software version are not table numbers. A reference typed into an
+  abstract is not a result. A `#1` path is a macro argument, and a `.bib`
+  path arXiv never opens because a `.bbl` is there is not a path error.
 - Nine near-miss trigger cases under `evals/` for `claude plugin eval`, each
   naming the skill that should load and the ones that should not.
   `validate.py` checks that they name real skills. Nothing runs them in CI.

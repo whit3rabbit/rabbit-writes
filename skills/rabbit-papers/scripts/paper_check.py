@@ -45,6 +45,8 @@ LABEL_RX = re.compile(r"\\label\s*\{([^}]+)\}")
 REF_RX = re.compile(r"\\(%s)\*?(?![A-Za-z])\s*\{([^}]+)\}" % "|".join(sorted(
     latex_text.REF_COMMANDS, key=len, reverse=True)))
 BIBITEM_RX = re.compile(r"\\bibitem\s*(?:\[[^\]]*\])?\s*\{([^}]+)\}")
+# biblatex writes one \entry{key}{type}{} per reference into its .bbl.
+BBL_ENTRY_RX = re.compile(r"\\entry\s*\{([^}]+)\}")
 FLOAT_RX = re.compile(
     r"\\begin\s*\{(figure|table)(\*?)\}(.*?)\\end\s*\{\1\2\}", re.S)
 ABSTRACT_RX = re.compile(r"\\begin\s*\{abstract\}(.*?)\\end\s*\{abstract\}",
@@ -83,8 +85,10 @@ TESTED_RX = re.compile(r"(?i)\d|\bp\s*[<=]|\btest\b|confidence interval")
 # A p value is a probability: never exactly zero, never above one. Only a value
 # written with a decimal point counts, so the norm in "L_p with p = 2" is quiet.
 P_SPACE = r"(?:\s|~|\\[,;:! ]|[{}])*"
+# Not after "_" either: L_P is a subscripted name, and in a TikZ node it sat
+# beside \rule{1.6mm} and read as "p = 1.6" in an arXiv source.
 P_VALUE_RX = re.compile(
-    r"(?<![A-Za-z\\])[pP](?:[\s-]?values?)?" + P_SPACE
+    r"(?<![A-Za-z\\_])[pP](?:[\s-]?values?)?" + P_SPACE
     + r"(?:=|<|\\leq?(?![A-Za-z])|\u2264)" + P_SPACE + r"(?P<val>\d*\.\d+)")
 # "5.2 x 10^-8", "5.2e-8", "5.2 \u00d7 10\u207b\u2078", and LaTeX's "5.2 \times 10^{-8}", which
 # latex_text.plain renders as "5.2  10  -8". Without this the mantissa alone
@@ -218,7 +222,21 @@ class Paper:
         self.included_at = {}    # relpath -> (parent, line, offset) of its \input
         self._load(self.main)
         self.main_name = self._name(self.main)
+        self.bbl_keys = self._read_bbl()
         self._load_bibliography(bib_paths)
+
+    def _read_bbl(self):
+        """Keys in the .bbl named after the main file, or None without one.
+
+        arXiv and many journals take the .bbl and not the .bib. 5 of 18 arXiv
+        sources measured ship only the .bbl, and arXiv built every one.
+        """
+        path = os.path.splitext(self.main)[0] + ".bbl"
+        if not self.is_tex or not os.path.isfile(path):
+            return None
+        text = read(path)
+        return ({m.group(1).strip() for m in BIBITEM_RX.finditer(text)}
+                | {m.group(1).strip() for m in BBL_ENTRY_RX.finditer(text)})
 
     def _name(self, path):
         return os.path.relpath(os.path.realpath(path), self.root)
@@ -280,6 +298,11 @@ class Paper:
                 if not _inside(path, self.root):
                     self.notes.append("bibliography %s is outside the paper's "
                                       "directory. Pass it with --bib" % value)
+                elif not os.path.isfile(path) and self.bbl_keys is not None:
+                    self.notes.append(
+                        "%s is not here, so cited keys were checked against "
+                        "%s.bbl" % (value.strip(), os.path.splitext(
+                            os.path.basename(self.main))[0]))
                 elif not os.path.isfile(path):
                     self.add(name, finding(
                         "paper-input-missing", "Bibliography file not found",
@@ -356,16 +379,32 @@ def check_keys(paper, cited, defined_extra=()):
                     line, "%r is cited and defined nowhere" % key, key))
     used = {key for _, key, _ in cited}
     paper.cited |= used
+    # BibTeX, biblatex, and pandoc print only what is cited, so an uncited
+    # .bib entry never reaches the reader. Measured on 18 arXiv sources: 9
+    # shipped a shared .bib, and per-entry P1s came to 4010 uncited and 850
+    # duplicate or missing-field findings on entries the PDF never showed.
+    # Uncited is one P2 per file, and an entry defect counts only when the
+    # entry is cited. A duplicate pair needs both cited, since only then does
+    # the reader see the work twice (177 pairs had one side cited).
+    live = (lambda key: True) if cite_all else (lambda key: key in used)
     if not cite_all:
+        spare = {}
         for e in paper.entries:
             if e["key"] not in used:
-                paper.add(e["file"], finding(
-                    "paper-bib-uncited", "Entry never cited", "P1", e["line"],
-                    "%r is in the list and the paper never cites it"
-                    % e["key"], e["key"]))
-    for fid, label, e, detail in bib.problems(paper.entries):
-        paper.add(e["file"], finding(fid, label, "P1", e["line"], detail,
-                                     e["key"]))
+                spare.setdefault(e["file"], []).append(e)
+        for name, entries in spare.items():
+            keys = [e["key"] for e in entries]
+            paper.add(name, finding(
+                "paper-bib-uncited", "Entries never cited", "P2",
+                entries[0]["line"],
+                "%d never cited (%s%s). The bibliography prints only cited "
+                "entries, so this is housekeeping"
+                % (len(keys), ", ".join(keys[:5]),
+                   ", ..." if len(keys) > 5 else ""), keys[0]))
+    for fid, label, e, detail, other in bib.problems(paper.entries):
+        if live(e["key"]) and (other is None or live(other)):
+            paper.add(e["file"], finding(fid, label, "P1", e["line"], detail,
+                                         e["key"]))
 
 
 def expand(group):
@@ -445,6 +484,11 @@ def check_tex(paper):
             floats.append((name, m.group(1), line_of(text, m.start()),
                            m.group(3)))
 
+    # The .bbl is what arXiv and most journals typeset from. One arXiv source
+    # ships two .bib files its 00README marks "ignore" and a .bbl holding three
+    # keys neither has, so a key counts as defined in either.
+    if paper.bbl_keys:
+        bibitems |= paper.bbl_keys
     check_keys(paper, cited, bibitems)
 
     seen = set()
@@ -528,7 +572,13 @@ def check_abstract_numbers(paper):
     clean = latex_text.plain if paper.is_tex else (lambda t: t)
     stated = {value for value, _ in values(clean(body))}
     cleaned, seen = clean(abstract), set()
-    for value, raw in values(cleaned):
+    # arXiv's abstract field takes no \cite, so a reference is typed in:
+    # "[SIAM J. Optim., 2025]", "[Martinez et al. Front. Neurosci. 19]". 3 of
+    # 4 abstract-number hits on 18 arXiv sources. An interval in brackets has
+    # neither "et al" nor a year, so it is still read.
+    inline_ref = re.compile(r"\[[^\[\]\n]*(?:\bet al\b|\b(?:1[89]|20)\d\d\b)"
+                            r"[^\[\]\n]*\]")
+    for value, raw in values(inline_ref.sub(" ", cleaned)):
         if value in stated or raw in seen:
             continue
         if value.isdigit() and int(value) < SMALL_INTEGER and "%" not in raw:
@@ -584,6 +634,31 @@ def check_claims(paper):
 
 def _number(text):
     return float(text.replace("\u2212", "-").replace("\u00b7", "."))
+
+
+RESTATED_ENV_RX = re.compile(
+    r"(?s)\\begin\s*\{((?:theorem|lemma|proposition|corollary|assumption|"
+    r"definition|claim|conjecture|hypothesis|restatable)\*?)\}.*?"
+    r"\\end\s*\{\1\}")
+CAPTION_RX = re.compile(
+    r"\\caption(?:of\s*\{[^}]*\})?\s*(?:\[[^\]]*\])?\s*\{")
+
+
+def _prose_paragraphs(raw):
+    """A LaTeX part's prose, for finding a repeated paragraph.
+
+    On 18 arXiv sources, plain text gave 36 repeats in 6 papers and none was
+    a defect: equations, TikZ code, a caption shared by a figure series, and
+    a theorem restated before its proof in an appendix. mask drops the
+    first two, and the restated forms are blanked here, line for line.
+    """
+    blank = lambda s: re.sub(r"[^\n]", " ", s)  # noqa: E731
+    text = RESTATED_ENV_RX.sub(lambda m: blank(m.group(0)), raw)
+    for m in reversed(list(CAPTION_RX.finditer(text))):
+        end = latex_text.group_end(text, m.end() - 1)
+        if end:
+            text = text[:m.start()] + blank(text[m.start():end]) + text[end:]
+    return latex_text.mask(text)
 
 
 def _p_value(text, m):
@@ -655,6 +730,14 @@ def _content(sentence):
 MD_TABLE_RX = re.compile(r"(?m)(?:^[ \t]*\|.*\n?){2,}")
 MD_CAPTION_RX = re.compile(r"(?im)^[ \t]*(?:\*\*|_)?table\s+(\d+)\b")
 TABLE_NAME_RX = re.compile(r"(?i)\btables?\s*~?\s*(\d+)\b")
+# "(Table 5, Fig 2)": the number may be read off the figure, which this check
+# cannot see. Measured on the PLOS corpus with its tables kept.
+FIG_CITE_RX = re.compile(r"(?i)\bfig(?:ure)?s?\.?\s*(?:~|\\ref|\d)")
+# "using SPSS 26.0 (Table 6)": a software version, not a result. facts reads
+# every decimal as a possible version, so the word before it decides.
+SOFTWARE_BEFORE_RX = re.compile(
+    r"(?i)\b(?:SPSS|Stata|SAS|R|Python|MATLAB|Prism|version|ver\.?)\s+v?$")
+TEX_TABLE_FLOAT_RX = re.compile(r"(?s)\\begin\s*\{table\*?\}.*?\\end\s*\{table\*?\}")
 
 
 def _decimals(value):
@@ -726,7 +809,14 @@ def check_table_numbers(paper):
             keys = [k for k in keys if k in tables]
             if not keys:
                 continue
+            # A Markdown caption ("Table 1: ... (n = 126)") names its own
+            # table and is not a sentence about it.
+            if not paper.is_tex and MD_CAPTION_RX.match(
+                    prose, prose.rfind("\n", 0, m.start()) + 1):
+                continue
             sentence = sentence_around(prose, m.start(), m.end())
+            if FIG_CITE_RX.search(sentence):
+                continue
             sentence = TABLE_NAME_RX.sub(" ", REF_RX.sub(" ", sentence))
             sentence = NUMERIC_CITE_RX.sub(" ", sentence)
             if paper.is_tex:
@@ -735,6 +825,9 @@ def check_table_numbers(paper):
             for value, raw_number in values(sentence):
                 if value.isdigit() and int(value) < SMALL_INTEGER \
                         and "%" not in raw_number:
+                    continue
+                at = sentence.find(raw_number)
+                if at > 0 and SOFTWARE_BEFORE_RX.search(sentence[:at]):
                     continue
                 if _in_cells(value, cells) or (name, raw_number) in seen:
                     continue
@@ -797,8 +890,14 @@ def check_acronyms(paper):
             if at >= 0:
                 end = at + len(split[2])
                 text = text[:at] + re.sub(r"[^\n]", " ", text[at:end]) + text[end:]
+        # A table abbreviates and defines in its own footnote, so its cells are
+        # not a use. One table cell gave the only new finding when the PLOS
+        # corpus kept its tables.
+        blank = lambda m: re.sub(r"[^\n]", " ", m.group(0))  # noqa: E731
         if paper.is_tex:
-            text = latex_text.plain(text)
+            text = latex_text.plain(TEX_TABLE_FLOAT_RX.sub(blank, text))
+        else:
+            text = TABLE_ROW_RX.sub(blank, text)
         for m in ACRONYM_DEF_RX.finditer(text):
             if sum(c.isupper() for c in m.group(1)) * 2 < len(m.group(1)):
                 continue
@@ -878,11 +977,12 @@ def check_mechanics(paper):
                     "%s to %s includes %s, which p below %s rules out. Check "
                     "which one is right" % (low, high, null, SIGNIFICANCE),
                     " ".join((m.group(0) + tail[:p.end()]).split())))
-        for m in re.finditer(r"\S(?:.|\n(?![ \t]*\n))*", text):
+        dup_text = _prose_paragraphs(raw) if paper.is_tex else text
+        for m in re.finditer(r"\S(?:.|\n(?![ \t]*\n))*", dup_text):
             key = " ".join(m.group(0).split())
             if len(key.split()) < DUPLICATE_MIN_WORDS:
                 continue
-            line = line_of(text, m.start())
+            line = line_of(dup_text, m.start())
             if key in seen:
                 paper.add(name, finding(
                     "paper-duplicate-paragraph", "Paragraph appears twice", "P1",
