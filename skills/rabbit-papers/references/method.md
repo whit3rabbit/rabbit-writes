@@ -20,4 +20,6 @@ Written so a reader with the same access can repeat the work, and can find the f
 
 Report sample sizes, versions, exclusions, and every choice made where the plan met something it did not cover. A choice left out is found by whoever tries to reproduce it.
 
+"Standard settings", "default parameters", and "following prior work" do not state a value. Give the value, or cite the exact place it comes from.
+
 Name who did what. "Outliers were removed" hides the rule that removed them.

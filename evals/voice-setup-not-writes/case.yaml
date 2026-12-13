@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.0",
+  "name": "voice-setup-not-writes",
+  "tags": [
+    "trigger"
+  ],
+  "execution": {
+    "prompt": "Here are five of my old blog posts. Build a saved profile of how I write, so later drafts can be checked against it.",
+    "max_turns": 3,
+    "allowed_tools": [
+      "Read",
+      "Glob",
+      "Grep",
+      "Skill"
+    ]
+  },
+  "runs": 3,
+  "graders": [
+    {
+      "type": "tool_used",
+      "name": "loads-voice-setup",
+      "tool": "Skill",
+      "input_match": "(^|[^-\\w])voice-setup(?![-\\w:])"
+    },
+    {
+      "type": "tool_used",
+      "name": "skips-rabbit-writes",
+      "tool": "Skill",
+      "input_match": "(^|[^-\\w])rabbit-writes(?![-\\w:])",
+      "min": 0,
+      "max": 0,
+      "arm": "both"
+    }
+  ]
+}

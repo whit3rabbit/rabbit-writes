@@ -581,3 +581,113 @@ def test_claude_vocabulary_calibration_over_the_100_readme_corpus():
     assert lb_docs == ["phuryn__pm-skills"], lb_docs
     assert cluster_docs == ["headroomlabs-ai__headroom"], cluster_docs
     assert p0_new == 0, "the new ids must never reach P0 on a stranger's document"
+
+
+# --------------------------------------------------------------------------
+# lexicon 8: six wordy phrases and the light-verb pattern
+#
+# From the academic-skills review in docs/paper-research/. Each had zero hits in
+# the 19 corpus papers and the 100 READMEs, and also zero in the 30 generated
+# samples, so they are plain editing wins rather than evidence of a model.
+
+NEW_WORDY = ("for the purpose of", "at the present time",
+             "in spite of the fact that", "it should be noted",
+             "it can be seen that", "in this regard")
+
+
+def test_lexicon_8_wordiness_and_light_verbs_fire():
+    scan = scan_module()
+    cases = [
+        # (text, id expected, should fire)
+        ("We performed an analysis of the logs.", "light-verb", True),
+        ("They conducted a careful evaluation of costs.", "light-verb", True),
+        ("The team carried out the comparison of both runs.", "light-verb", True),
+        ("We conduct a scoping review of the literature.", "light-verb", False),
+        ("They conducted a cohort study of adults.", "light-verb", False),
+        ("We analyzed the logs.", "light-verb", False),
+        # Named methods, not wordiness.
+        ("We performed an analysis of variance on the scores.", "light-verb", False),
+        ("They conducted an analysis of covariance.", "light-verb", False),
+    ] + [("Note: %s, it works." % p.capitalize(), "clarity", True)
+         for p in NEW_WORDY]
+    for text, fid, should_fire in cases:
+        fired = fid in {f["id"] for f in scan.scan(text, ste="off")[0]}
+        assert fired == should_fire, "%r fired=%s" % (text, fired)
+
+
+def test_lexicon_8_additions_are_silent_on_the_100_readme_corpus():
+    """No existence guard, for the reason the test above gives."""
+    import glob
+    scan = scan_module()
+    corpus = sorted(glob.glob(os.path.join(
+        os.path.dirname(os.path.dirname(os.path.dirname(
+            os.path.dirname(os.path.abspath(__file__))))),
+        "docs", "readme-analysis", "repos", "*", "README.md")))
+    assert len(corpus) == 100, "expected the 100-README corpus, found %d" % len(corpus)
+    hits = []
+    for path in corpus:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            for f in scan.scan(fh.read(), ste="off")[0]:
+                if f["id"] == "light-verb" or (
+                        f["id"] == "clarity" and f["match"].lower() in NEW_WORDY):
+                    hits.append((os.path.basename(os.path.dirname(path)),
+                                 f["match"]))
+    assert hits == [], hits
+
+
+
+# Lexicon 9 adds the five words implementation.md held back. None of them
+# occurs in the 100 READMEs, the 19 papers, or the 30 generated samples, so
+# they cost no false positive and catch nothing measured yet. "intricately"
+# joins "intricate" in tier 1. The four intensifiers join "remarkable" in
+# tier 3, which only fires at density.
+LEXICON_9_TIER1 = ("intricately",)
+LEXICON_9_TIER3 = ("groundbreaking", "commendable", "tremendous",
+                   "tremendously", "phenomenal", "phenomenally")
+
+
+def test_lexicon_9_words_fire_in_their_tiers():
+    scan = scan_module()
+    found = scan.scan("The parts are intricately joined.", ste="off")[0]
+    assert ("tier1", "intricately") in {(f["id"], f["match"]) for f in found}
+    filler = " ".join(["The plant ran for a week and the crew logged it."] * 12)
+    dense = filler + " " + " ".join(
+        "It was %s." % w for w in LEXICON_9_TIER3)
+    ids = {f["id"] for f in scan.scan(dense, ste="off")[0]}
+    assert "tier3-density" in ids, ids
+    assert "tier3-density" not in {
+        f["id"] for f in scan.scan(filler, ste="off")[0]}
+
+
+def test_lexicon_9_words_raise_nothing_above_p2_in_any_corpus():
+    """What the words cost on the three corpora, measured through the scanner.
+
+    Asserting the words are absent would fail the day a human sample says
+    "tremendous", which is no defect. What matters is what the scanner does
+    with them, so only documents that hold one are scanned, and none may get a
+    P0 or P1 on these words. Today that is no document at all.
+    """
+    import glob
+    import re
+    scan = scan_module()
+    root = os.path.dirname(os.path.dirname(os.path.dirname(
+        os.path.dirname(os.path.abspath(__file__)))))
+    paths = []
+    for pattern in (("readme-analysis", "repos", "*", "README.md"),
+                    ("academic-corpus", "texts", "*.txt"),
+                    ("detector-corpus", "texts", "*")):
+        paths += glob.glob(os.path.join(root, "docs", *pattern))
+    assert len(paths) >= 149, "expected all three corpora, found %d" % len(paths)
+    words = LEXICON_9_TIER1 + LEXICON_9_TIER3
+    rx = re.compile(r"(?<![\w-])(?:%s)(?![\w-])" % "|".join(words), re.I)
+    hits = []
+    for path in paths:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+        if not rx.search(text):
+            continue
+        hits += [(os.path.basename(path), f["id"], f["match"])
+                 for f in scan.scan(text, ste="off")[0]
+                 if f["priority"] in ("P0", "P1")
+                 and rx.search(f.get("match") or "")]
+    assert hits == [], hits

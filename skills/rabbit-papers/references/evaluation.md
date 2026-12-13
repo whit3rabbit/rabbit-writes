@@ -12,6 +12,10 @@ Each experiment answers a question the claim raises. An experiment that answers 
 
 Data and splits, baselines and their versions, metrics with their direction, budget for tuning on each side, and how uncertainty was measured. A comparison is fair when the baselines got the same data, budget, and care, and the setup says so.
 
+- Include a floor: random choice, the majority class, or a one-line statistic. A method that barely clears it has not shown much, whatever it beats above it.
+- Name the unit of replication. Repeated readings from one subject, run, or seed are not independent samples, and counting them as such shrinks every interval.
+- One table, one protocol. Numbers from different splits, metrics, or evaluation scripts go in separate tables, even when the column headers match.
+
 ## Each subsection
 
 - Open with the answer, then the table or figure that shows it.

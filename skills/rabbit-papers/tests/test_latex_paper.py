@@ -127,6 +127,17 @@ def test_a_tex_comment_suppresses_a_structure_finding():
     assert check(with_line(line)) == []
 
 
+def test_json_names_the_bytes_it_judged():
+    import hashlib
+    files = paper()
+    with tree(files) as root:
+        payload = json.loads(run(root, "main.tex", "--json", "--no-voice").stdout)
+    got = {f["file"]: f["sha256"] for f in payload["files"]}
+    for name in ("main.tex", "sections/results.tex", "refs.bib"):
+        want = hashlib.sha256(files[name].encode("utf-8")).hexdigest()
+        assert got[name] == want, (name, got)
+
+
 def test_bad_path_exits_2():
     with tree(paper()) as root:
         proc = run(root, "nope.tex")

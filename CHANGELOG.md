@@ -33,6 +33,52 @@ An eleventh pass adds a seventh skill, `rabbit-papers`, for research papers, tea
 - `--lookup` asks Crossref and arXiv whether each cited reference exists. It
   is off by default and is the second network feature in the plugin, so the
   clawhub security note describes both.
+- `--lookup` reports `retracted` when Crossref holds a retraction, withdrawal,
+  or removal notice for a cited DOI or an exact title match. It costs one
+  more request to the same host and sends nothing new.
+- Four P1 checks: a p value of zero or above one, an estimate outside its own
+  confidence interval, a paragraph that appears twice, and a bare `TODO`,
+  `TBD`, `FIXME`, or `XXX:` in prose. On the 19-paper corpus they flag one
+  real `p = 0.000` and nothing else.
+- Review fixes, each a false P1 the corpus could not show: a p value in
+  powers of ten (`5.2 × 10^-8`, `3.1e-12`) is read whole, dropout and top-p
+  settings are not p values, a year before an interval is not its estimate,
+  a bare `XXX` is a double-blind redaction, and "Word count:" is a title-page
+  line journals require.
+- Acronyms in a LaTeX abstract with markup are masked as they are in
+  Markdown, and acronym order follows `\input`, so a file is read where it is
+  included.
+- A fifth P1 catches process residue such as "Verified:" or "per the supplied
+  notes". New P2 checks: an interval across its null with p under .05,
+  "the table below", an abstract that states no result, an abstract and body
+  that hedge the same claim differently, acronyms out of order, defined twice
+  or given two expansions, and a number in a sentence citing a table that
+  none of its cells holds.
+- `--lookup` compares the whole author list, not only the first author, and
+  names the published version of a cited preprint, unless the entry already
+  names a journal or proceedings.
+- `--json` carries each file's `sha256`, hashed from the bytes the checks
+  read, so an old result cannot stand for an edited paper.
+- `quote_check.py` checks that each quoted sentence is in the extracted text
+  of its source, on word boundaries, so a cut word is not a match. No network.
+- `tests/test_seeded.py` plants ten defects one at a time in a published
+  corpus paper and requires each to be caught alone, with decoys that stay
+  quiet.
+- `paper_check.py --arxiv` checks arXiv's TeX submission rules, read from
+  arXiv's current help pages: file names, paths and case, figure formats,
+  generated files arXiv will not build, packages that fail there, abstract
+  length, `\today`, referee spacing, comments, and leftover build files.
+  `references/venues/arxiv.md` lists each rule with its source page.
+- `new_paper.py` starts a paper in LaTeX or Markdown from a form's slots,
+  each a `[MISSING: ...]` gap, and never overwrites. `SKILL.md` opens with
+  three entry points: start a paper, change one, or check one.
+- Nine near-miss trigger cases under `evals/` for `claude plugin eval`, each
+  naming the skill that should load and the ones that should not.
+  `validate.py` checks that they name real skills. Nothing runs them in CI.
+- The review pass quotes the cited sentence behind each claim it checks, and
+  keeps "contradicts", "does not support", and "could not read" apart. The
+  section references gain a floor baseline, the unit of replication, a
+  ground-truth cap on claims, and a double-blind leak list.
 
 ### A meaning drift guard
 
@@ -44,6 +90,27 @@ An eleventh pass adds a seventh skill, `rabbit-papers`, for research papers, tea
 - `verify.py` reports the sentences under `meaning_changes` and never fails on
   them. `paper_check.py --against` raises each as `paper-against-meaning`, P1.
 - The `clarity` guidance no longer tells a model to cut the hedge.
+- The rewrite prompt forbids invented experience, stakes, contrarian angles,
+  and details. The `transition-stack` guidance keeps the link an opening
+  transition carried.
+
+### Lexicon 8
+
+- Six wordy phrases join `clarity_phrases`, among them "for the purpose of"
+  and "it should be noted". A new `light-verb` pattern, P2, catches
+  "performed an analysis of", and leaves "analysis of variance" and "of
+  covariance" alone as named methods.
+- Silent on the 100-README corpus, and the detector rate is unchanged at 9 of
+  30.
+
+### Lexicon 9
+
+- "intricately" joins tier 1 beside "intricate". "groundbreaking",
+  "commendable", "tremendous", and "phenomenal", with the two adverbs, join
+  tier 3, which counts only at density.
+- None of them occurs in the 100 READMEs, the 19 papers, or the 30 generated
+  samples, so they cost no false positive and catch nothing measured yet.
+  Every self-scan row and both detector rates are unchanged.
 
 ### The engine reads LaTeX
 

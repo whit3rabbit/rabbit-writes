@@ -12,9 +12,11 @@ Then name the gap it closes. A **structural** gap means existing approaches cann
 
 One row per claim, including every claim the abstract and introduction make.
 
-| Claim | Evidence | Strength | Status |
-|---|---|---|---|
-| what the sentence asserts | table, figure, proof, or citation | from the ladder below | supported, weaker than stated, or missing |
+| Claim | Evidence | Strength | Status | Checked by, on |
+|---|---|---|---|---|
+| what the sentence asserts | table, figure, proof, or citation | from the ladder below | supported, weaker than stated, or missing | the person who opened the evidence, and the date |
+
+A model can draft every column but the last. Only somebody who opened the table, log, or source fills it, and a row without it is still a draft.
 
 A claim marked missing is cut, weakened, or turned into a named experiment that somebody still has to run before the sentence can go back in. Never fill the evidence cell from memory.
 
@@ -29,6 +31,8 @@ Pick the verb from the evidence, not from the ambition.
 | Held-out prediction across settings | it predicts |
 | Correlation or a single comparison | it is associated with |
 | One setting, one dataset, or a case | we observe, in that setting |
+
+The ground truth caps the claim too. A result on real measurements may speak about the world, a result on a proxy speaks about the proxy, and a result in simulation speaks about the simulator. Name which one the sentence rests on.
 
 Fix a weak claim with scope words inside the sentence itself, the ones that say on which data, under which assumptions, and at what scale it holds. Do not append a disclaimer. The strong sentence survives it, and somebody will quote that sentence alone.
 

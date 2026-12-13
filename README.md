@@ -507,6 +507,10 @@ Nothing is edited before the report, and nothing moves without approval. Deep co
 
 `paper_check.py` does the mechanical half on LaTeX or Markdown: undefined citations and references, reference entries with defects, abstract numbers the body never states, and unreferenced figures. `--against` guards a revision against a lost citation, equation, or number. Review mode hands the manuscript alone to a fresh subagent.
 
+It also checks arithmetic and leftovers. It reports a p value of zero, an estimate outside its own interval, a repeated paragraph, a `TODO`, and an acronym used before its definition. `quote_check.py` confirms that a quote from a source is in that source's extracted text.
+
+`--arxiv` adds arXiv's TeX submission rules, such as file names, figure formats, and generated files arXiv will not build. `new_paper.py` starts a paper from a form's sections, each marked as a gap.
+
 ```
 rabbit-writes/
   .claude-plugin/           plugin + marketplace manifests
@@ -566,8 +570,8 @@ rabbit-writes/
     rabbit-papers/
       SKILL.md
       CLAUDE.md
-      references/           argument, one file per section, review, field packs
-      scripts/              _bootstrap.py, paper_check.py, bib.py, lookup.py
+      references/           argument, one file per section, review, field packs, venues
+      scripts/              paper_check.py, arxiv_rules.py, new_paper.py, bib.py, lookup.py, quote_check.py
       tests/                LaTeX and Markdown checks, the revision guard, lookup with stubs
 ```
 
@@ -714,6 +718,8 @@ python3 skills/rabbit-papers/scripts/paper_check.py main.tex
 The checker follows `\input` and `\include`, reads the declared `.bib`, and reports by file and line. A clean run means the mechanics hold, and says nothing about whether the paper is right.
 
 `--lookup` is off unless you pass it. It asks Crossref and arXiv whether each cited reference exists, and it sends one DOI, arXiv identifier, or title per reference. `found` means a record exists. It never means the source says what your sentence says.
+
+For a record found by DOI or exact title, it then asks Crossref for retraction notices on that DOI. It reports `retracted` when a retraction, withdrawal, or removal names it.
 
 ## Tests
 

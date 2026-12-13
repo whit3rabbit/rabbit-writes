@@ -10,7 +10,7 @@ dataset, each a pinned row whose text carries the Claude Code footer. The
 human half is still empty, and that is the state of the false-positive
 evidence, written down rather than glossed. Anyone can gather it, including
 you, and `score.py` publishes a rate the moment it lands. The generated half
-already publishes one: 9 of 30 detected at P1 under lexicon 7.
+already publishes one: 9 of 30 detected at P1 under lexicon 9.
 
 ## What it measures
 

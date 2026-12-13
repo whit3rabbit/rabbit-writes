@@ -63,7 +63,9 @@ for it by flag, and neither runs as part of an ordinary scan.
 - What crosses the network is one DOI, arXiv identifier, or title for each
   cited reference. No manuscript text, author name, citation key, email
   address, or key of any kind goes with it, and the User-Agent is the generic
-  `rabbit-papers-lookup`.
+  `rabbit-papers-lookup`. When a record is found by DOI or exact title, one
+  more request sends that DOI back to `api.crossref.org` to ask for
+  retraction notices.
 - A reference list can show what an unpublished paper is about, so the skill
   runs this only when the person asks.
 - It writes nothing, and a reply is parsed as data.

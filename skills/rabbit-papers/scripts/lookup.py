@@ -8,6 +8,7 @@ reference, with a generic User-Agent: no email, no key, no manuscript text.
 
 `found` means an index holds a record with these details. It never means the
 source says what the paper claims it says, so nothing here says "verified".
+`retracted` means Crossref holds a retraction notice that names the DOI.
 
 Stdlib only, 3.9+.
 """
@@ -29,7 +30,14 @@ CROSSREF = "https://api.crossref.org/works"
 ARXIV = "https://export.arxiv.org/api/query"
 HOSTS = frozenset({"api.crossref.org", "export.arxiv.org"})
 ATOM = "{http://www.w3.org/2005/Atom}"
-SELECT = "DOI,title,subtitle,author,issued,published-print,published-online"
+ARXIV_NS = "{http://arxiv.org/schemas/atom}"
+# relation carries is-preprint-of, the published version of a posted preprint.
+SELECT = ("DOI,title,subtitle,author,issued,published-print,published-online,"
+          "relation")
+PREPRINT_VENUE_RX = re.compile(r"(?i)arxiv|rxiv\b|preprint|ssrn|research square")
+# Crossref update types that take a work out of the record. A withdrawal or a
+# removal leaves nothing to cite, the same as a retraction.
+RETRACTING = ("retraction", "withdrawal", "removal")
 
 # Seconds between requests, under the published limits (read 2026-12-13):
 # Crossref's public pool allows 5 DOI requests or 1 query a second, arXiv one
@@ -149,15 +157,31 @@ def doi(fields):
     return value if DOI_RX.match(value) else None
 
 
+def family(name):
+    """Words of one BibTeX name's family part."""
+    name = name.strip()
+    if "," in name:
+        return words(plain(name.split(",")[0]))
+    found = words(plain(name))
+    return found if name.startswith("{") else found[-1:]
+
+
+def author_list(value):
+    """([family words per author], whether the list ends in "and others")."""
+    names = [n for n in re.split(r"\s+and\s+", (value or "").strip()) if n]
+    cut = bool(names) and names[-1].strip().lower() == "others"
+    return [family(n) for n in names[:-1 if cut else None]], cut
+
+
 def first_author(value):
     """Words of the first author's family name."""
-    first = re.split(r"\s+and\s+", (value or "").strip())[0]
-    if first.lower() == "others":
-        return []
-    if "," in first:
-        return words(plain(first.split(",")[0]))
-    name = words(plain(first))
-    return name if first.startswith("{") else name[-1:]
+    names, _ = author_list(value)
+    return names[0] if names else []
+
+
+def same_person(a, b):
+    a, b = set(a), set(b)
+    return bool(a and b) and (a <= b or b <= a)
 
 
 def year(fields):
@@ -179,10 +203,14 @@ def crossref_record(item):
         parts = (item.get(name) or {}).get("date-parts") or [[None]]
         if parts[0] and parts[0][0]:
             years.add(int(parts[0][0]))
-    authors = item.get("author") or [{}]
+    authors = [words(a.get("family") or a.get("name") or "")
+               for a in item.get("author") or []]
     return {"titles": titles, "years": years, "source": "Crossref",
-            "author": words(authors[0].get("family")
-                            or authors[0].get("name") or "")}
+            "doi": item.get("DOI"), "authors": [a for a in authors if a],
+            "published": next((r.get("id") for r in (item.get("relation") or {})
+                               .get("is-preprint-of") or [] if r.get("id")),
+                              None),
+            "author": authors[0] if authors else []}
 
 
 def arxiv_records(body):
@@ -199,13 +227,17 @@ def arxiv_records(body):
         if "/api/errors" in identifier:
             raise Unavailable("arXiv rejected the query")
         key = re.sub(r"^.*?/abs/|v\d+$", "", identifier.strip())
-        author = entry.find(ATOM + "author")
+        names = [words(a.findtext(ATOM + "name") or "")
+                 for a in entry.findall(ATOM + "author")]
         published = (entry.findtext(ATOM + "published") or "")[:4]
         out[key] = {
             "titles": [" ".join((entry.findtext(ATOM + "title") or "").split())],
             "years": {int(published)} if published.isdigit() else set(),
-            "author": words(author.findtext(ATOM + "name")
-                            if author is not None else ""),
+            "author": names[0] if names else [],
+            "authors": [n for n in names if n],
+            "published": " ".join((entry.findtext(ARXIV_NS + "doi") or "").split())
+            or " ".join((entry.findtext(ARXIV_NS + "journal_ref") or "")
+                        .split()) or None,
             "source": "arXiv"}
     return out
 
@@ -237,7 +269,26 @@ def differences(fields, record):
     a, b = set(first_author(fields.get("author"))), set(record["author"])
     if a and b and not (a <= b or b <= a):
         out.append("first author (%s)" % _clip(" ".join(record["author"])))
+        return out
+    out.extend(author_differences(fields, record))
     return out
+
+
+def author_differences(fields, record):
+    """The list past its first name: how many, and in what order."""
+    mine, cut = author_list(fields.get("author"))
+    theirs = record.get("authors") or []
+    # "A and others" says nothing past the first name, which is checked above.
+    if (len(mine) < 2 and cut) or not mine or not theirs:
+        return []
+    if not cut and len(mine) != len(theirs):
+        return ["author count (%d)" % len(theirs)]
+    for i, name in enumerate(mine[:len(theirs)]):
+        if not same_person(name, theirs[i]):
+            if any(same_person(name, other) for other in theirs):
+                return ["author order"]
+            return ["author %d (%s)" % (i + 1, _clip(" ".join(theirs[i])))]
+    return []
 
 
 def _clip(value):
@@ -252,7 +303,23 @@ def judge(fields, record, how):
         return "mismatch", "%s record %s differs in %s" % (
             record["source"], how, ", ".join(diffs))
     compared = "" if fields.get("title") else ", no title to compare"
-    return "found", "%s, %s%s" % (record["source"], how, compared)
+    return "found", "%s, %s%s%s" % (record["source"], how, compared,
+                                   published(fields, record))
+
+
+def published(fields, record):
+    """A preprint with a version of record: the author decides which to cite."""
+    target = record.get("published")
+    if not target or (doi(fields) or "").lower() == target.lower():
+        return ""
+    # An entry that names a journal or proceedings already cites the published
+    # version, DOI or not. Google Scholar writes a preprint's venue as
+    # "arXiv preprint arXiv:...", which is still a preprint.
+    venue = fields.get("journal") or fields.get("booktitle") or ""
+    if venue.strip() and not PREPRINT_VENUE_RX.search(venue):
+        return ""
+    return ". Published as %s: cite that, or say why the preprint" % _clip(
+        target)
 
 
 # ---------------------------------------------------------------------------
@@ -266,11 +333,55 @@ def _json(body):
         raise Unavailable("Crossref sent an unreadable reply (%s)" % exc)
 
 
+def update_notices(client, identifier):
+    """((type, notice DOI) or None, [other update types]) for one DOI.
+
+    The type is one of RETRACTING.
+
+    A notice records what it updates, and the retracted work's own record may
+    not, so ask for the works that update this one. Only an `update-to` that
+    names this DOI counts, whatever else the reply holds.
+    """
+    url = "%s?%s" % (CROSSREF, urllib.parse.urlencode(
+        {"filter": "updates:%s" % identifier, "rows": 20}))
+    body = client.get(url, QUERY_GAP)
+    if body is None:
+        raise Unavailable("the update search returned 404")
+    notice, other = None, set()
+    for item in _json(body).get("items") or []:
+        for update in item.get("update-to") or []:
+            if str(update.get("DOI") or "").lower() != identifier.lower():
+                continue
+            kind = str(update.get("type") or "").lower().replace("_", " ")
+            if kind in RETRACTING:
+                notice = notice or (kind, item.get("DOI") or "with no DOI")
+            elif kind:
+                other.add(kind)
+    return notice, sorted(other)
+
+
+def with_updates(client, verdict, detail, identifier):
+    """A found record may still be retracted. Existence stands either way."""
+    if verdict not in ("found", "mismatch") or not identifier:
+        return verdict, detail
+    try:
+        notice, other = update_notices(client, identifier)
+    except Unavailable as exc:
+        return verdict, "%s. Retraction not checked (%s)" % (detail, exc)
+    if notice:
+        return "retracted", "%s notice %s. %s" % (notice[0], _clip(notice[1]),
+                                                  detail)
+    if other:
+        detail += ". Updated by: %s" % ", ".join(_clip(k) for k in other)
+    return verdict, detail
+
+
 def by_doi(client, fields, identifier):
     url = "%s/%s" % (CROSSREF, urllib.parse.quote(identifier, safe=""))
     body = client.get(url, DOI_GAP)
     if body is not None:
-        return judge(fields, crossref_record(_json(body)), "by DOI")
+        verdict, detail = judge(fields, crossref_record(_json(body)), "by DOI")
+        return with_updates(client, verdict, detail, identifier)
     # Crossref answers 404 for every DOI another agency registered, so ask
     # which agency holds it before calling it missing.
     body = client.get(url + "/agency", DOI_GAP)
@@ -302,13 +413,17 @@ def by_title(client, fields, title):
                 if not same_title(title, record["titles"]):
                     continue
                 if not differences(fields, record):
-                    return judge(fields, record, "by title")
+                    return with_updates(client, *judge(fields, record,
+                                                       "by title"),
+                                        record.get("doi"))
                 near.append(record)
         except Unavailable as exc:
             silent.append(str(exc))
     if silent and not near:
         return "unknown", silent[0]
     if near:
+        # A near match may be another work, so its retractions are not this
+        # entry's. Only a cited DOI or an exact title match is asked about.
         best = min(near, key=lambda r: len(differences(fields, r)))
         return judge(fields, best, "with this title")
     return "not-found", ("no title match in Crossref or arXiv results. Weak "

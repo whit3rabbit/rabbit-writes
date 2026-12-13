@@ -107,7 +107,11 @@ MIN_SHAPE_SENTENCES = 3
 # lexicon version, and every stored fingerprint and PROOF number quotes it.
 GUIDANCE = {
     "negation-runway": "State the point once. Drop the \"not X, but Y\" build-up.",
-    "transition-stack": "Delete the opening transition word. Start with the subject.",
+    # Cutting "However" can drop the contrast it carried, which is a meaning
+    # change the drift counts do not see.
+    "transition-stack": ("Delete the opening transition word. Start with the "
+                         "subject, and keep the contrast or consequence it "
+                         "signaled."),
     "clarity": "Say it in fewer words. Keep every hedge and negation.",
     "uniformity": ("Every sentence here is about the same length, which is the "
                    "clearest sign of machine writing. Vary them: put a short "
@@ -136,6 +140,7 @@ Absolute rules:
 - Leave fenced code blocks completely unchanged.
 - Never use an em dash.
 - Do not add facts, opinions, examples, or a closing summary sentence.
+- Do not invent experience, stakes, a contrarian angle, or details the passage does not give.
 - Do not change the meaning. Say the same thing in plainer, everyday words.
 - Reply ONLY with the rewritten passage and nothing else: no preamble, no commentary, no labels, no surrounding quotes, no code fence."""
 

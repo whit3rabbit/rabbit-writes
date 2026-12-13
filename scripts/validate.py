@@ -7,6 +7,7 @@ Repo validator. Checks the things that break an install silently.
 Exit 0 clean, 1 on any failure. Stdlib only.
 """
 
+import glob
 import importlib.util
 import json
 import os
@@ -1021,7 +1022,10 @@ def check_scripts_compile():
                 "rabbit-agents-md/scripts/claude_check.py",
                 "rabbit-papers/scripts/paper_check.py",
                 "rabbit-papers/scripts/bib.py",
-                "rabbit-papers/scripts/lookup.py"):
+                "rabbit-papers/scripts/lookup.py",
+                "rabbit-papers/scripts/quote_check.py",
+                "rabbit-papers/scripts/arxiv_rules.py",
+                "rabbit-papers/scripts/new_paper.py"):
         path = os.path.join(SKILLS, rel)
         if not os.path.exists(path):
             continue
@@ -1499,6 +1503,8 @@ def check_cli_error_handling():
         os.path.join(SKILLS, "rabbit-rewrites", "scripts", "bench.py"),
         os.path.join(SKILLS, "rabbit-agents-md", "scripts", "claude_check.py"),
         os.path.join(SKILLS, "rabbit-papers", "scripts", "paper_check.py"),
+        os.path.join(SKILLS, "rabbit-papers", "scripts", "quote_check.py"),
+        os.path.join(SKILLS, "rabbit-papers", "scripts", "new_paper.py"),
         os.path.join(ROOT, "scripts", "precommit.py"),
         os.path.join(ROOT, "scripts", "detector-corpus", "add_sample.py"),
         os.path.join(ROOT, "scripts", "detector-corpus", "score.py"),
@@ -1965,6 +1971,61 @@ def check_plugin_hooks():
                  % (count, len(hooks)))
 
 
+# Matches the Skill call's input on the skill name as a whole token. The plugin
+# is also named rabbit-writes, so the token must not be followed by ":".
+TRIGGER_MATCH_RX = re.compile(r"^\(\^\|\[\^-\\w\]\)([a-z0-9-]+)\(\?!\[-\\w:\]\)$")
+
+
+def check_trigger_evals():
+    """evals/*/case.yaml: real skills, and every skill has a case that loads it.
+
+    Running the cases costs model sessions, so nothing here runs them. This
+    catches a renamed skill, which would leave a "must not load" grader passing
+    forever, and a skill with no case at all.
+    """
+    paths = sorted(glob.glob(os.path.join(ROOT, "evals", "*", "case.yaml")))
+    if not paths:
+        fail("evals/ holds no trigger cases")
+        return
+    skills = {name for name in os.listdir(SKILLS)
+              if os.path.isfile(os.path.join(SKILLS, name, "SKILL.md"))}
+    loaded = set()
+    for path in paths:
+        rel = os.path.relpath(path, ROOT)
+        try:
+            with open(path, encoding="utf-8") as fh:
+                case = json.load(fh)
+        except (OSError, ValueError) as exc:
+            fail("%s: not readable as JSON (%s)" % (rel, exc))
+            continue
+        if case.get("name") != os.path.basename(os.path.dirname(path)):
+            fail("%s: name %r is not its folder name" % (rel, case.get("name")))
+        if "Skill" not in case.get("execution", {}).get("allowed_tools", []):
+            fail("%s: Skill is not in allowed_tools, so no grader can pass" % rel)
+        for grader in case.get("graders", []):
+            if grader.get("type") != "tool_used" or grader.get("tool") != "Skill":
+                continue
+            m = TRIGGER_MATCH_RX.match(grader.get("input_match", ""))
+            if not m:
+                fail("%s: grader %r input_match is not the skill-token form"
+                     % (rel, grader.get("name")))
+                continue
+            if m.group(1) not in skills:
+                fail("%s: grader %r names skill %r, which does not exist"
+                     % (rel, grader.get("name"), m.group(1)))
+            if grader.get("max") == 0:
+                if grader.get("arm") != "both" or grader.get("min") != 0:
+                    fail("%s: grader %r must set min 0 and arm both to "
+                         "score a skill that must not load"
+                         % (rel, grader.get("name")))
+            else:
+                loaded.add(m.group(1))
+    for name in sorted(skills - loaded):
+        fail("evals/: no trigger case expects %s to load" % name)
+    notes.append("trigger evals: %d case(s) cover %d skill(s)"
+                 % (len(paths), len(loaded & skills)))
+
+
 # Guarded so the module can be imported without running the repository sweep.
 # A check that never fires is worth nothing, and until this guard existed the
 # only way to find out whether one fires was to break the repository on purpose
@@ -2001,6 +2062,7 @@ CHECKS = (
     check_packaging_metadata,
     check_output_styles,
     check_plugin_hooks,
+    check_trigger_evals,
 )
 
 def main():

@@ -108,6 +108,7 @@ Absolute rules:
 - Leave fenced code blocks completely unchanged.
 - Never use an em dash (—).
 - Do not add facts, opinions, examples, or a closing summary sentence.
+- Do not invent experience, stakes, a contrarian angle, or details the passage does not give.
 - Do not change the meaning. Say the same thing in plainer, everyday words.
 - Reply ONLY with the rewritten passage and nothing else: no preamble, no commentary, no labels, no surrounding quotes, no code fence.
 ```
