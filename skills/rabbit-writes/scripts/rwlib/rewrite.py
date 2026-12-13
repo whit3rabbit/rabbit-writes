@@ -40,7 +40,7 @@ import json
 import os
 import re
 
-from . import markdown, sentences
+from . import drift, markdown, sentences
 from .endpoint import EndpointError, Truncated
 from .endpoint import estimate_tokens as endpoint_estimate_tokens
 
@@ -108,7 +108,7 @@ MIN_SHAPE_SENTENCES = 3
 GUIDANCE = {
     "negation-runway": "State the point once. Drop the \"not X, but Y\" build-up.",
     "transition-stack": "Delete the opening transition word. Start with the subject.",
-    "clarity": "Cut the hedge and say the thing directly.",
+    "clarity": "Say it in fewer words. Keep every hedge and negation.",
     "uniformity": ("Every sentence here is about the same length, which is the "
                    "clearest sign of machine writing. Vary them: put a short "
                    "sentence next to a long one."),
@@ -508,8 +508,8 @@ def _fence_count(text):
 def gate(unit, candidate, scan_fn, validate_fn, injection_fn=None):
     """[] when the candidate may be used, otherwise the reasons it may not.
 
-    Four checks, and the order is cheapest-first so a nonsense candidate costs
-    one regex rather than a full scan.
+    Cheapest first, so a nonsense candidate costs one regex rather than a full
+    scan.
 
     The rescan is the half that `verify.validate` cannot do. Validation proves
     the rewrite kept every fact, and it says nothing about whether the tell it
@@ -555,6 +555,14 @@ def gate(unit, candidate, scan_fn, validate_fn, injection_fn=None):
         for violation in verdict.get("violations", [])[:4]:
             reasons.append("%s: %s" % (violation["kind"], violation["detail"]))
         return reasons
+
+    # Every fact kept says nothing about the claim: "did not work" and "did
+    # work" hold the same numbers, names and quotations.
+    moved = drift.compare(original, candidate,
+                          exempt=[f.get("match") for f in unit["findings"]])
+    if moved:
+        return ["the meaning changed (%s). Keep every hedge and negation"
+                % drift.describe(moved)]
 
     if injection_fn:
         planted = [f for f in injection_fn(candidate) if f["priority"] == "P0"]

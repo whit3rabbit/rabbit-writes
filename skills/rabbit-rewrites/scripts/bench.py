@@ -73,7 +73,7 @@ def _short(reason):
     """
     for prefix in ("still contains", "findings went", "length went to",
                    "the model returned", "the rewrite added",
-                   "the rewrite contains"):
+                   "the rewrite contains", "the meaning changed"):
         if reason.startswith(prefix):
             return prefix
     # verify.py's violations arrive as "kind: detail", and the kind is the class.

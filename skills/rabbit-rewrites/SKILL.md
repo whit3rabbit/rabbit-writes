@@ -3,14 +3,14 @@ name: rabbit-rewrites
 description: Rewrite engine-flagged prose using a small local model over an OpenAI-compatible endpoint rather than spending frontier tokens. Use when de-slopping drafts offline, running on llama.cpp, Ollama, or LM Studio, or benchmarking local models against the rewrite gate.
 license: MIT
 metadata:
-  version: "0.7.0"
+  version: "0.8.0"
 ---
 
 # Model-backed rewriting
 
 Detection in this plugin needs no model. `scan.py` is pure Python and runs on a Pi today. Rewriting is the part that needs one, and this is the path that uses a small local model for it rather than a frontier model.
 
-**Paths.** `${CLAUDE_PLUGIN_ROOT}/skills/` means the directory holding this skill and its siblings (`rabbit-writes`, `voice-setup`, `rabbit-readme-improver`, `rabbit-reads`, `rabbit-rewrites`, `rabbit-agents-md`). Claude Code expands the variable. On a host that doesn't, such as Codex, resolve it that way by hand.
+**Paths.** `${CLAUDE_PLUGIN_ROOT}/skills/` means the directory holding this skill and its siblings (`rabbit-writes`, `voice-setup`, `rabbit-readme-improver`, `rabbit-reads`, `rabbit-rewrites`, `rabbit-agents-md`, `rabbit-papers`). Claude Code expands the variable. On a host that doesn't, such as Codex, resolve it that way by hand.
 
 The design rests on three core principles: targeted chunking, persistent settings reuse, and gated execution.
 
@@ -124,7 +124,8 @@ Absolute rules:
 A small model is never trusted blindly:
 1. **Fact preservation**: Every candidate must pass `verify.py` validation (numbers, dates, paths, code spans, quotes, and links must match exactly).
 2. **Rescan validation**: A rescan verifies that the flagged tell is gone and no new tells were introduced.
-3. **Retry loop**: Rejected completions are retried with the rejection reason appended. If all attempts fail, the original text is preserved untouched.
+3. **Meaning preservation**: A candidate that changes the count of negators, hedges, causal or association verbs, or scope words fails, except for words inside the flagged phrase. The check counts words, so it can miss two swaps that cancel.
+4. **Retry loop**: Rejected completions are retried with the rejection reason appended. If all attempts fail, the original text is preserved untouched.
 
 ## Run it
 

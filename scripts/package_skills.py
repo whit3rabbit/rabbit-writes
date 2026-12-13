@@ -52,7 +52,8 @@ DIST_DIR = os.path.join(ROOT, "dist")
 MAX_FILES = 200
 
 SKILL_NAMES = ["rabbit-writes", "voice-setup", "rabbit-readme-improver",
-               "rabbit-reads", "rabbit-rewrites", "rabbit-agents-md"]
+               "rabbit-reads", "rabbit-rewrites", "rabbit-agents-md",
+               "rabbit-papers"]
 
 PLUGIN_VAR = "${CLAUDE_PLUGIN_ROOT}"
 
@@ -108,6 +109,17 @@ EXTRA_VENDOR = {
         (os.path.join("references", "craft.md"), os.path.join("references", "craft.md")),
         (os.path.join("references", "ste.md"), os.path.join("references", "ste.md")),
     ],
+    # The forms and citation styles are the one home of a paper's slots and of
+    # reference formatting, so the bundle carries them rather than restating.
+    "rabbit-papers": [
+        (os.path.join("references", kind, name + ".md"),) * 2
+        for kind, names in (
+            ("forms", ("abstract", "literature-review", "research-paper",
+                       "thesis-chapter")),
+            ("citations", ("apa7", "chicago17", "ieee", "mla9")),
+        )
+        for name in names
+    ],
 }
 
 # Frontmatter keys the claude.ai upload endpoint accepts. Anything else fails
@@ -137,7 +149,8 @@ CLAWHUB_SKILL_NAME_RX = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 
 # The phrases the emitted SECURITY.md must carry, so a template edit cannot
 # quietly drop the part a scanner or an appeal moderator reads first.
-SECURITY_PINNED_PHRASES = ("MIT-0", "RABBIT_MODEL_BASE_URL", "no default endpoint")
+SECURITY_PINNED_PHRASES = ("MIT-0", "RABBIT_MODEL_BASE_URL", "no default endpoint",
+                           "api.crossref.org", "export.arxiv.org")
 
 # The env vars rwlib/endpoint.py owns, declared in every clawhub bundle's
 # frontmatter. Imported rather than restated so renaming one fails the
@@ -216,7 +229,7 @@ IGNORE_FILES = {
 _PATHS_OLD_TAIL = (
     "the directory holding this skill and its siblings (`rabbit-writes`, "
     "`voice-setup`, `rabbit-readme-improver`, `rabbit-reads`, `rabbit-rewrites`, "
-    "`rabbit-agents-md`). "
+    "`rabbit-agents-md`, `rabbit-papers`). "
     "Claude Code expands "
     "the variable. On a host that doesn't, such as Codex, resolve it that "
     "way by hand."
@@ -367,6 +380,14 @@ SUBSTITUTIONS = {
         ],
     },
     "rabbit-agents-md": {
+        "SKILL.md": [
+            (
+                "**Paths.** `" + PLUGIN_VAR + "/skills/` means " + _PATHS_OLD_TAIL,
+                "%(paths)s",
+            ),
+        ],
+    },
+    "rabbit-papers": {
         "SKILL.md": [
             (
                 "**Paths.** `" + PLUGIN_VAR + "/skills/` means " + _PATHS_OLD_TAIL,

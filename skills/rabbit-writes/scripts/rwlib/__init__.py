@@ -17,6 +17,7 @@ Modules:
     cli_error   formatted LLM error reporting.
     corpus      the README corpus figures, and the drift check against them.
     direction   did a rewrite move a fingerprint-band finding the wrong way.
+    drift       did an edit change a claim: negation, hedges, cause, scope.
     docx_text   Word document visible text and hidden run extraction.
     endpoint    one OpenAI-compatible chat endpoint, and how to find it.
     facts       preservation tracking for numbers, dates, ranges, and quotes.
@@ -47,9 +48,9 @@ where a person can argue with it.
 from .voices import load_scan
 
 __all__ = [
-    "artifacts", "cli_error", "corpus", "direction", "docx_text", "endpoint",
+    "artifacts", "cli_error", "corpus", "direction", "docx_text", "drift", "endpoint",
     "facts", "findings", "fixes", "inflect", "injection", "language",
-    "lexicon", "links", "markdown", "outputstyle", "registers", "rewrite",
+    "latex_text", "lexicon", "links", "markdown", "outputstyle", "registers", "rewrite",
     "sarif", "sections", "sentences",
     "ste", "stylometry", "suppress", "voice_check", "voices"
 ]

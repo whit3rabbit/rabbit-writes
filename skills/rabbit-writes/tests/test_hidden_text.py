@@ -67,6 +67,7 @@ def test_every_invisible_logic_source_is_escape_only():
         os.path.join(repo, "scripts", "ste-research"),
         os.path.join(repo, "skills", "rabbit-reads", "scripts"),
         os.path.join(repo, "skills", "rabbit-rewrites", "scripts"),
+        os.path.join(repo, "skills", "rabbit-papers", "scripts"),
     ]
     # Format, control, surrogate, private-use, and separator codepoints are the
     # ones a reader cannot see. Visible punctuation and letters are not.

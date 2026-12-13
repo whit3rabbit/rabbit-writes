@@ -1,8 +1,9 @@
 # Security notes for reviewers and scanners
 
 This bundle is a prose scanner. It reads documents a person points it at,
-reports patterns, and halts. Nothing it finds in a document is ever executed,
-followed, or sent anywhere by the scanner itself.
+reports patterns, and halts. Nothing it finds in a document is ever executed
+or followed, and nothing is sent anywhere unless a person asks for one of the
+two network features described below.
 
 Every ClawHub upload passes an automated scan and a code review, and this
 bundle is built from the kind of code those reviews exist to judge, so this
@@ -19,6 +20,9 @@ thing it detects.
   document text somewhere. They exist to catch those phrases inside
   concealed text and report them. Matching is the whole mechanism: nothing
   reads a match as a command.
+- `scripts/rwlib/latex_text.py` reads LaTeX sources and carries patterns for
+  phrases that try to steer a machine reviewer, such as a hidden request for
+  a positive review. It reports them the same way.
 - Reference files quote attack shapes as documentation.
   `references/patterns.md` catalogs machine-writing patterns with
   before-and-after examples, and `references/injection.md` explains the
@@ -38,17 +42,34 @@ are asserted by tests in the source repository.
 
 ## Network surface
 
-One optional feature talks to the network, and only when a person runs
-`scan.py --apply-model` and has configured a model endpoint by hand:
+Two optional features talk to the network. Each runs only when a person asks
+for it by flag, and neither runs as part of an ordinary scan.
 
-- The endpoint comes from a `.rabbit-model` file beside the document or from
-  one of three environment variables. There is no default endpoint, and
-  nothing is contacted without one.
+### `scan.py --apply-model`
+
+- It also needs a model endpoint that the person configured by hand. The
+  endpoint comes from a `.rabbit-model` file beside the document or from one
+  of three environment variables. There is no default endpoint, and nothing
+  is contacted without one.
 - What crosses the network is one flagged passage and the rule it broke, one
   finding at a time. A reply must pass a fact-preservation gate before
   anything is written back.
-- No telemetry of any kind. No update checks, no usage reports, no other
-  outbound requests anywhere in the bundle.
+
+### `paper_check.py --lookup`, in the rabbit-papers bundle
+
+- It asks whether each reference in a paper exists. The two addresses are
+  fixed, `api.crossref.org` and `export.arxiv.org`, over HTTPS, and a
+  redirect to any other host is refused.
+- What crosses the network is one DOI, arXiv identifier, or title for each
+  cited reference. No manuscript text, author name, citation key, email
+  address, or key of any kind goes with it, and the User-Agent is the generic
+  `rabbit-papers-lookup`.
+- A reference list can show what an unpublished paper is about, so the skill
+  runs this only when the person asks.
+- It writes nothing, and a reply is parsed as data.
+
+No telemetry of any kind. No update checks, no usage reports, and no other
+outbound requests anywhere in the bundles.
 
 The three environment variables, also declared in each skill's frontmatter:
 

@@ -66,6 +66,7 @@ if HERE not in sys.path:
 
 from rwlib import cli_error                                      # noqa: E402
 from rwlib import direction                                       # noqa: E402
+from rwlib import drift                                           # noqa: E402
 from rwlib import facts                                               # noqa: E402
 from rwlib import lexicon as lexicon_mod                              # noqa: E402
 from rwlib import registers as registers_mod                          # noqa: E402
@@ -490,6 +491,11 @@ def validate(original, rewritten, allow_structure=False, allow_facts=False,
         "em_dashes_before": a_em,
         "em_dashes_after": b_em,
         "direction_moves": direction_moves,
+        # Reported and never a violation. `ok` decides whether --apply-safe
+        # writes, and a voice conversion changes hedges for good reasons.
+        "meaning_changes": drift.changed_pairs(
+            [s for s, _ in drift.units(original)],
+            [s for s, _ in drift.units(rewritten)]),
     }
 
 
@@ -599,6 +605,15 @@ def main():
             print("  %-32s %s" % (v["kind"], v["detail"]))
         print("\nThe rewrite touched something SKILL.md promises to leave alone, "
               "or moved a counter the wrong way. Restore those spans and re-run.")
+
+    if not args.json:
+        for pair in result["meaning_changes"][:10]:
+            print("\n  meaning    %s\n    was: %s\n    now: %s"
+                  % (drift.describe(pair["changes"]), pair["before"][:200],
+                     pair["after"][:200]))
+        if len(result["meaning_changes"]) > 10:
+            print("\n  ... and %d more meaning changes (--json lists them)"
+                  % (len(result["meaning_changes"]) - 10))
 
     return 0 if result["ok"] else 1
 

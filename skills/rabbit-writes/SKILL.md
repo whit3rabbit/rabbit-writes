@@ -4,7 +4,7 @@ description: Write, edit, or audit prose in a specific person's saved voice, or 
 license: MIT
 compatibility: Python 3.9+ (any harness), stdlib only. Nothing to install.
 metadata:
-  version: "0.7.0"
+  version: "0.8.0"
 ---
 
 # Rabbit writes
@@ -18,7 +18,7 @@ The profile wins every conflict. The guardrails below are the one exception, and
 
 A rewrite that clears every flag and reads sterile has failed. So has one that scrubs a real writer's habits into house style.
 
-**Paths.** `${CLAUDE_PLUGIN_ROOT}/skills/` below means the directory holding this skill and its siblings (`rabbit-writes`, `voice-setup`, `rabbit-readme-improver`, `rabbit-reads`, `rabbit-rewrites`, `rabbit-agents-md`). Claude Code expands the variable. On a host that doesn't, such as Codex, resolve it that way by hand.
+**Paths.** `${CLAUDE_PLUGIN_ROOT}/skills/` below means the directory holding this skill and its siblings (`rabbit-writes`, `voice-setup`, `rabbit-readme-improver`, `rabbit-reads`, `rabbit-rewrites`, `rabbit-agents-md`, `rabbit-papers`). Claude Code expands the variable. On a host that doesn't, such as Codex, resolve it that way by hand.
 
 ## The override
 
@@ -84,6 +84,8 @@ Pick one by what the user wants done.
 Default to **deslop** when the user pastes text and says nothing. Default to **voice** when a profile is active and the text is theirs to publish.
 
 A file named `README.md` belongs to the `rabbit-readme-improver` skill, which knows the measured section conventions this one does not. Hand it over rather than converting it here.
+
+A research manuscript belongs to the `rabbit-papers` skill for its argument, evidence, citations, and cross-references. Sentence-level editing of one stays here.
 
 ## Load the voice
 
@@ -431,7 +433,7 @@ A team can keep several profiles in `voices/` and switch per task. A per-project
 
 ### `scan.py`
 `python3 ${CLAUDE_PLUGIN_ROOT}/skills/rabbit-writes/scripts/scan.py [file] [options]`
-- `file`: (OPTIONAL, file path) Markdown document file to scan or `.docx`. Omit to read text from stdin.
+- `file`: (OPTIONAL, file path) Markdown document file to scan, `.docx`, or LaTeX `.tex` (read and reported only, so `--apply-safe` and `--apply-model` refuse it). Omit to read text from stdin.
 - `--profile`: (OPTIONAL, choice `auto` or register name in `registers.json`: `academic`, `blog`, `chat`, `docs`, `formal`, `informal`, `linkedin`, `technical-blog`, default: `blog`) Target register profile.
 - `--voice`: (OPTIONAL, choice `auto` or voice name in `voices/`) Voice profile name slug to resolve and apply.
 - `--voice-rules`: (OPTIONAL, file path) Path to a `.rules.json` voice rules file.
@@ -463,6 +465,8 @@ A team can keep several profiles in `voices/` and switch per task. A per-project
 - `--voice`: (OPTIONAL, string) Voice profile name (e.g. `john`). If the profile allows em dashes, enables dash allowance.
 - `--voice-rules`: (OPTIONAL, file path) Path to custom voice rules JSON file.
 - `--json`: (OPTIONAL, boolean flag) Output machine-readable JSON validation results.
+
+A `meaning` line names a sentence whose negation, hedge, cause, or scope words changed. It never fails the run. Read both sentences. If nobody asked for the change, restore the claim.
 
 ### `attain.py`
 `python3 ${CLAUDE_PLUGIN_ROOT}/skills/rabbit-writes/scripts/attain.py <before.md> [after.md] [options]`

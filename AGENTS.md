@@ -1,6 +1,6 @@
 # rabbit-writes
 
-Claude Code / Codex plugin. Six skills (`rabbit-writes`, `voice-setup`, `rabbit-readme-improver`, `rabbit-reads`, `rabbit-rewrites`, `rabbit-agents-md`) over one prose engine in `skills/rabbit-writes/{references,scripts}`, with `rabbit-reads` verifying the notes it writes through the engine's scanner, `rabbit-rewrites` driving a small local model through the engine's own gate, and `rabbit-agents-md` auditing AGENTS.md and CLAUDE.md memory files through the same engine.
+Claude Code / Codex plugin. Seven skills (`rabbit-writes`, `voice-setup`, `rabbit-readme-improver`, `rabbit-reads`, `rabbit-rewrites`, `rabbit-agents-md`, `rabbit-papers`) over one prose engine in `skills/rabbit-writes/{references,scripts}`, with `rabbit-reads` verifying the notes it writes through the engine's scanner, `rabbit-rewrites` driving a small local model through the engine's own gate, `rabbit-agents-md` auditing AGENTS.md and CLAUDE.md memory files through the same engine, and `rabbit-papers` checking research manuscripts through it.
 
 ## Verify before shipping
 
@@ -13,13 +13,14 @@ python3 skills/voice-setup/tests/run.py              # scaffolding, thesaurus, e
 python3 skills/rabbit-reads/tests/run.py             # extraction, structure mapping, notes battery
 python3 skills/rabbit-rewrites/tests/run.py          # the model battery, and the bench that scores against it
 python3 skills/rabbit-agents-md/tests/run.py         # AGENTS.md and CLAUDE.md structure checks, discovery, thresholds, engine merge
+python3 skills/rabbit-papers/tests/run.py            # LaTeX and Markdown paper checks, revision guard, lookup with stubs
 python3 scripts/detector-corpus/test_corpus_harness.py   # the corpus harness, network stubbed
 python3 scripts/academic-research/test_academic_harness.py   # the academic corpus pipeline, over synthetic JATS
 python3 scripts/thesaurus-research/test_thesaurus_harness.py   # the thesaurus pipeline, over synthetic datasets
 python3 scripts/ste-research/test_ste_harness.py          # the STE dictionary-vocabulary pipeline, over synthetic entries
 python3 scripts/claude-vocab-research/test_claude_vocab_harness.py   # the Claude-vocabulary pipeline over the PR-description dataset, synthetic snapshot
 python3 scripts/voice-eval/test_eval_harness.py          # the reconstruction scorer, over stubbed triples
-python3 scripts/package_skills.py                        # package 6 isolated skill zips into dist/ for Claude custom skills upload, and one clawhub skill folder each under dist/clawhub/
+python3 scripts/package_skills.py                        # package 7 isolated skill zips into dist/ for Claude custom skills upload, and one clawhub skill folder each under dist/clawhub/
 python3 scripts/test_package_skills.py                   # extract each zip outside the repo and run what it ships, the same battery over a loose plugin-layout copy, and the clawhub folders against the zips
 python3 scripts/publish_clawhub.py --dry-run             # human-run only, never in CI (the script exits 1 under CI): rebuild each clawhub folder through its gate and print the clawhub argv
 claude plugin validate .                             # marketplace manifest only, and it never reads $schema
@@ -41,6 +42,7 @@ One home per fact. Each skill under `skills/<name>/` carries its own `CLAUDE.md`
 - `skills/rabbit-readme-improver/`: README auditing and drafting from the 100-repo corpus.
 - `skills/voice-setup/`: builds and audits the voice profiles the engine enforces.
 - `skills/rabbit-agents-md/`: this audit tooling, applied to AGENTS.md and CLAUDE.md files.
+- `skills/rabbit-papers/`: research paper planning, checking, and review, with the only reference lookup.
 
 Deeper cross-skill detail lives under `.claude/docs/`, which Codex does not import automatically. Read the one that governs the area before touching it:
 
