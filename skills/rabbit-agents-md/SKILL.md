@@ -3,7 +3,7 @@ name: rabbit-agents-md
 description: Audit, tighten, and restructure AGENTS.md and memory files into concise maps and rules, moving deep documentation into .agents/docs/. Use when an agent instructions file is bloated, stale, or ignored, or when standardizing on AGENTS.md across harnesses.
 license: MIT
 metadata:
-  version: "0.7.0"
+  version: "0.8.0"
 ---
 
 # AGENTS.md and memory file improvement
@@ -14,7 +14,7 @@ The levers, in order of payoff: shorten bullets, combine overlapping ones, audit
 
 No grades and no scores. Findings are named failure modes with evidence, and every piece of content gets one of eight dispositions: keep, tighten, merge, move-to-docs, move-to-module, move-to-skill, move-to-todo, or delete. `references/criteria.md` defines both vocabularies.
 
-**Paths.** `${CLAUDE_PLUGIN_ROOT}/skills/` means the directory holding this skill and its siblings (`rabbit-writes`, `voice-setup`, `rabbit-readme-improver`, `rabbit-reads`, `rabbit-rewrites`, `rabbit-agents-md`). Claude Code expands the variable. On a host that doesn't, such as Codex, resolve it that way by hand.
+**Paths.** `${CLAUDE_PLUGIN_ROOT}/skills/` means the directory holding this skill and its siblings (`rabbit-writes`, `voice-setup`, `rabbit-readme-improver`, `rabbit-reads`, `rabbit-rewrites`, `rabbit-agents-md`, `rabbit-papers`). Claude Code expands the variable. On a host that doesn't, such as Codex, resolve it that way by hand.
 
 ## Modes
 

@@ -265,7 +265,8 @@ def check_skills():
 
         found.append(name)
     for required in ("rabbit-writes", "voice-setup", "rabbit-readme-improver",
-                     "rabbit-reads", "rabbit-rewrites", "rabbit-agents-md"):
+                     "rabbit-reads", "rabbit-rewrites", "rabbit-agents-md",
+                     "rabbit-papers"):
         if required not in found:
             fail("expected skill missing: %s" % required)
     notes.append("skills: %s (no duplicate headings)" % ", ".join(found))
@@ -1017,7 +1018,10 @@ def check_scripts_compile():
                 "rabbit-reads/scripts/extract_text.py",
                 "rabbit-reads/scripts/map_structure.py",
                 "rabbit-reads/scripts/check_notes.py",
-                "rabbit-agents-md/scripts/claude_check.py"):
+                "rabbit-agents-md/scripts/claude_check.py",
+                "rabbit-papers/scripts/paper_check.py",
+                "rabbit-papers/scripts/bib.py",
+                "rabbit-papers/scripts/lookup.py"):
         path = os.path.join(SKILLS, rel)
         if not os.path.exists(path):
             continue
@@ -1494,6 +1498,7 @@ def check_cli_error_handling():
         os.path.join(SKILLS, "rabbit-reads", "scripts", "check_notes.py"),
         os.path.join(SKILLS, "rabbit-rewrites", "scripts", "bench.py"),
         os.path.join(SKILLS, "rabbit-agents-md", "scripts", "claude_check.py"),
+        os.path.join(SKILLS, "rabbit-papers", "scripts", "paper_check.py"),
         os.path.join(ROOT, "scripts", "precommit.py"),
         os.path.join(ROOT, "scripts", "detector-corpus", "add_sample.py"),
         os.path.join(ROOT, "scripts", "detector-corpus", "score.py"),

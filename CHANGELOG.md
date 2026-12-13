@@ -19,6 +19,41 @@ skill, `rabbit-agents-md`, for AGENTS.md and memory files without touching the e
 
 A tenth pass gives the voice a third host event, cleaning a commit or PR message before the shell ever runs it.
 
+An eleventh pass adds a seventh skill, `rabbit-papers`, for research papers, teaches the engine to read LaTeX, and bumps the version to 0.8.0.
+
+### rabbit-papers: a seventh skill, for research papers
+
+- Five modes (plan, draft, audit, revise, review) over section references and
+  a computer science field pack. Ideas come from five public skills, listed in
+  `docs/paper-research/SOURCES.md`. No text is copied.
+- `paper_check.py` checks a `.tex` or `.md` manuscript: undefined citations
+  and references, `.bib` defects, abstract numbers the body never states,
+  float captions and references, and claim words. `--against` guards a
+  revision.
+- `--lookup` asks Crossref and arXiv whether each cited reference exists. It
+  is off by default and is the second network feature in the plugin, so the
+  clawhub security note describes both.
+
+### A meaning drift guard
+
+- "may not reduce error" rewritten as "reduces error" keeps every fact, so
+  `verify.py` passed it. `rwlib/drift.py` now counts negators, hedges, causal
+  and association verbs, and scope words on both sides of an edit.
+- The model rewrite gate rejects a candidate that moves a count. Words inside
+  the flagged phrase may go, and a passage that hedged must still hedge.
+- `verify.py` reports the sentences under `meaning_changes` and never fails on
+  them. `paper_check.py --against` raises each as `paper-against-meaning`, P1.
+- The `clarity` guidance no longer tells a model to cut the hedge.
+
+### The engine reads LaTeX
+
+- `scan.py` scans a `.tex` file through `rwlib/latex_text.py`. Comments and
+  markup no longer score as prose, `---` reads as an em dash, and line numbers
+  stay put.
+- The safety band reads the raw source. White or transparent text, and hidden
+  requests aimed at a machine reviewer, report as findings.
+- `--apply-safe` and `--apply-model` refuse `.tex`.
+
 ### A third host event: commit and PR messages, cleaned before they run
 
 - `claude_hook.py` gains a `PreToolUse` handler, matched on `Bash`. It closes

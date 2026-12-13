@@ -3,7 +3,7 @@ name: voice-setup
 description: Build, measure, interview, or switch a personal writing voice profile for the rabbit-writes plugin. Use when teaching the system how you write, extracting a style profile and stylometric fingerprint from writing samples, running an interview, or tuning a profile when writing does not sound like you.
 license: MIT
 metadata:
-  version: "0.7.0"
+  version: "0.8.0"
 ---
 
 # Voice setup
@@ -15,7 +15,7 @@ Turn one person's way of writing into two files a machine can apply:
 
 Both live in `${CLAUDE_PLUGIN_ROOT}/skills/rabbit-writes/voices/`. They are plain text under version control, so a voice is editable, diffable, and shareable.
 
-**Paths.** `${CLAUDE_PLUGIN_ROOT}/skills/` means the directory holding this skill and its siblings (`rabbit-writes`, `voice-setup`, `rabbit-readme-improver`, `rabbit-reads`, `rabbit-rewrites`, `rabbit-agents-md`). Claude Code expands the variable. On a host that doesn't, such as Codex, resolve it that way by hand.
+**Paths.** `${CLAUDE_PLUGIN_ROOT}/skills/` means the directory holding this skill and its siblings (`rabbit-writes`, `voice-setup`, `rabbit-readme-improver`, `rabbit-reads`, `rabbit-rewrites`, `rabbit-agents-md`, `rabbit-papers`). Claude Code expands the variable. On a host that doesn't, such as Codex, resolve it that way by hand.
 
 ## The principle
 

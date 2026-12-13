@@ -348,6 +348,34 @@ def test_claude_check_runs_standalone_and_flags_a_dead_path():
           "claudemd-dead-path" in found, json.dumps(payload)[:300])
 
 
+def test_paper_check_runs_standalone_and_flags_an_undefined_cite():
+    """The rabbit-papers zip's checker resolves its vendored engine, LaTeX
+    reader included, and lookup.py imports without touching the network."""
+    ensure_built()
+    proj = os.path.join(WORK, "paper-project")
+    os.makedirs(proj, exist_ok=True)
+    write(os.path.join(proj, "main.tex"),
+          "\\documentclass{article}\n\\begin{document}\n"
+          "We follow~\\cite{gone}.\n\\end{document}\n")
+    write(os.path.join(proj, "refs.bib"),
+          "@misc{other, title={Something}}\n")
+    scripts = installed("rabbit-papers", "scripts")
+    r = run(["-B", os.path.join(scripts, "paper_check.py"), "main.tex",
+             "--bib", "refs.bib", "--json", "--no-voice"], cwd=proj)
+    payload = json.loads(r.stdout or "{}")
+    found = [f["id"] for e in payload.get("files", [])
+             for f in e.get("findings", [])]
+    check("paper_check.py runs standalone",
+          r.returncode == 0, (r.stderr or r.stdout)[:300])
+    check("the vendored engine reads LaTeX and flags an undefined cite",
+          "paper-cite-undefined" in found, json.dumps(payload)[:300])
+    r = run(["-B", "-c", "import sys; sys.path.insert(0, %r); import lookup; "
+             "print(lookup.run([]))" % scripts], cwd=proj)
+    check("lookup.py imports from the extracted archive",
+          r.returncode == 0 and r.stdout.strip() == "[]",
+          (r.stderr or r.stdout)[:300])
+
+
 def test_rabbit_reads_extracts_maps_and_checks_standalone():
     ensure_built()
     book = os.path.join(CWD, "reads-book.txt")

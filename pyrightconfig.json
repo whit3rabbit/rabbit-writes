@@ -89,6 +89,19 @@
       ]
     },
     {
+      "root": "skills/rabbit-papers/scripts",
+      "extraPaths": [
+        "skills/rabbit-writes/scripts"
+      ]
+    },
+    {
+      "root": "skills/rabbit-papers/tests",
+      "extraPaths": [
+        "skills/rabbit-writes/scripts",
+        "skills/rabbit-papers/scripts"
+      ]
+    },
+    {
       "root": "scripts/detector-corpus",
       "extraPaths": [
         "skills/rabbit-writes/scripts"

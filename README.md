@@ -27,6 +27,7 @@ The voice is data. Swap it, edit it, blend two of them, or write your own from a
 - **rabbit-rewrites**: applies the flagged fixes through a small local model, so the document never leaves the machine.
 - **rabbit-reads**: distills a book, paper, or thesis into per-concept cheatsheets.
 - **rabbit-agents-md**: audits and restructures AGENTS.md and memory files, named failure modes and a disposition plan instead of grades, with moved depth going to `.agents/docs/`.
+- **rabbit-papers**: plans, drafts, audits, and reviews a research paper in LaTeX or Markdown, with every claim tied to evidence.
 - **voice-setup**: builds, measures, edits, blends, or switches voice profiles.
 
 The companion [rabbit-skills](https://github.com/whit3rabbit/rabbit-skills) suite is also in this marketplace: tools to author, scaffold, and audit agent skills across 30 harnesses, and lint Claude Code and Codex plugins. Install it with `claude plugin install rabbit-skills`.
@@ -77,7 +78,7 @@ Copy route: `.hermes/skills/` for project scope, `~/.hermes/skills/` for global.
 ```bash
 git clone https://github.com/whit3rabbit/rabbit-writes.git
 mkdir -p .agents/skills
-for s in rabbit-writes voice-setup rabbit-readme-improver rabbit-reads rabbit-rewrites rabbit-agents-md; do
+for s in rabbit-writes voice-setup rabbit-readme-improver rabbit-reads rabbit-rewrites rabbit-agents-md rabbit-papers; do
   ln -s "$PWD/rabbit-writes/skills/$s" .agents/skills/$s
 done
 ```
@@ -89,9 +90,9 @@ Copy into `~/.agents/skills/` instead for all-user scope. OpenCode can also regi
 { "skills": ["/path/to/rabbit-writes/skills"] }
 ```
 
-Symlink all six. They call each other: `rabbit-readme-improver` runs the `rabbit-writes` scanner against the active voice, and both read the profiles under `rabbit-writes/voices/`. `scripts/readme_check.py` resolves its siblings by walking up from its own path, so that layout works. What you lose without the repository root is `docs/`, which sits outside every skill folder, though `references/patterns.md` carries the same numbers.
+Symlink all seven. They call each other: `rabbit-readme-improver` runs the `rabbit-writes` scanner against the active voice, and both read the profiles under `rabbit-writes/voices/`. `scripts/readme_check.py` resolves its siblings by walking up from its own path, so that layout works. What you lose without the repository root is `docs/`, which sits outside every skill folder, though `references/patterns.md` carries the same numbers.
 
-In Claude Code, `/reload-plugins` applies the install without a restart. In Codex, restart. Then confirm the six skills loaded: `claude plugin list | grep rabbit-writes`, or `/skills` in Codex.
+In Claude Code, `/reload-plugins` applies the install without a restart. In Codex, restart. Then confirm the seven skills loaded: `claude plugin list | grep rabbit-writes`, or `/skills` in Codex.
 
 Python 3.9+ with the standard library, and only if you want the scripts. Nothing to build.
 
@@ -170,7 +171,7 @@ git clone https://github.com/whit3rabbit/rabbit-writes
 ln -s "$PWD/rabbit-writes" ~/.claude/skills/rabbit-writes
 ```
 
-The `.claude-plugin/` manifests come along with it, so that loads as `rabbit-writes@skills-dir` rather than as six loose skills, and `${CLAUDE_PLUGIN_ROOT}` still resolves. It picks up edits without a reinstall. Don't run both installs at once: two copies of the same six skills means every request matches twice.
+The `.claude-plugin/` manifests come along with it, so that loads as `rabbit-writes@skills-dir` rather than as seven loose skills, and `${CLAUDE_PLUGIN_ROOT}` still resolves. It picks up edits without a reinstall. Don't run both installs at once: two copies of the same seven skills means every request matches twice.
 
 </details>
 
@@ -178,17 +179,17 @@ The `.claude-plugin/` manifests come along with it, so that loads as `rabbit-wri
 <details>
 <summary><b>claude.ai, as standalone skill uploads</b></summary>
 
-The custom-skill upload on claude.ai takes one skill per zip, so the plugin also packages as six isolated archives:
+The custom-skill upload on claude.ai takes one skill per zip, so the plugin also packages as seven isolated archives:
 
 ```bash
 python3 scripts/package_skills.py
 ```
 
-That writes `dist/rabbit-writes.zip`, `dist/voice-setup.zip`, `dist/rabbit-readme-improver.zip`, `dist/rabbit-reads.zip`, `dist/rabbit-rewrites.zip`, and `dist/rabbit-agents-md.zip`. Upload the ones you want.
+That writes `dist/rabbit-writes.zip`, `dist/voice-setup.zip`, `dist/rabbit-readme-improver.zip`, `dist/rabbit-reads.zip`, `dist/rabbit-rewrites.zip`, `dist/rabbit-agents-md.zip`, and `dist/rabbit-papers.zip`. Upload the ones you want.
 
-Each stands alone: the five satellite skills carry their own copy of the engine (`scan.py`, `verify.py`, `rwlib/`, its data files), their own `voices/` snapshot, and a `SKILL.md` rewritten at package time so every path resolves inside the archive rather than through `${CLAUDE_PLUGIN_ROOT}`.
+Each stands alone: the six satellite skills carry their own copy of the engine (`scan.py`, `verify.py`, `rwlib/`, its data files), their own `voices/` snapshot, and a `SKILL.md` rewritten at package time so every path resolves inside the archive rather than through `${CLAUDE_PLUGIN_ROOT}`.
 
-The isolation is the tradeoff. Two uploaded skills cannot share voices: each carries its own `voices/` copy, and a profile built inside one never reaches another. The plugin install above is the integrated path, one engine and one voices directory for all six skills.
+The isolation is the tradeoff. Two uploaded skills cannot share voices: each carries its own `voices/` copy, and a profile built inside one never reaches another. The plugin install above is the integrated path, one engine and one voices directory for all seven skills.
 
 `python3 scripts/test_package_skills.py` extracts each archive outside the repo and runs what it ships, which is what keeps the standalone claim true.
 
@@ -203,7 +204,7 @@ The same packager emits one folder per skill for the hosts that install folders 
 python3 scripts/package_skills.py --target clawhub
 ```
 
-That writes `dist/clawhub/<skill>/` for each of the six. Copy a folder into your OpenClaw workspace skills directory and restart the gateway, or into `~/.hermes/skills/` for Hermes. Each folder stands alone the way the zips do.
+That writes `dist/clawhub/<skill>/` for each of the seven. Copy a folder into your OpenClaw workspace skills directory and restart the gateway, or into `~/.hermes/skills/` for Hermes. Each folder stands alone the way the zips do.
 
 Publishing to ClawHub goes through a wrapper that rebuilds every folder through its gate first and prints what it will run:
 
@@ -228,9 +229,10 @@ my README is a mess, fix the section order     # -> rabbit-readme-improver, audi
 turn this PDF into a concept doc set           # -> rabbit-reads, distill mode
 clean this up with my local llama.cpp server   # -> rabbit-rewrites, model mode
 audit my AGENTS.md and trim the changelog      # -> rabbit-agents-md, audit mode
+check my paper before I submit it              # -> rabbit-papers, audit mode
 ```
 
-The explicit forms are there for when you want to force one. The `rabbit-writes:` prefix is the plugin namespace and comes from the install. In Codex the same six are `$rabbit-writes`, `$voice-setup`, `$rabbit-readme-improver`, `$rabbit-reads`, `$rabbit-rewrites`, and `$rabbit-agents-md`.
+The explicit forms are there for when you want to force one. The `rabbit-writes:` prefix is the plugin namespace and comes from the install. In Codex the same seven are `$rabbit-writes`, `$voice-setup`, `$rabbit-readme-improver`, `$rabbit-reads`, `$rabbit-rewrites`, `$rabbit-agents-md`, and `$rabbit-papers`.
 
 ```
 /rabbit-writes:rabbit-writes    # draft, convert, de-slop, or audit prose. five modes, one skill
@@ -239,6 +241,7 @@ The explicit forms are there for when you want to force one. The `rabbit-writes:
 /rabbit-writes:rabbit-reads     # distill a book, paper, or thesis into per-concept cheatsheets
 /rabbit-writes:rabbit-rewrites  # de-slop through a small local model, gated by the engine's own checks
 /rabbit-writes:rabbit-agents-md # audit or restructure AGENTS.md and memory files, findings and dispositions, no grades
+/rabbit-writes:rabbit-papers    # plan, draft, audit, revise, or self-review a research paper
 ```
 
 The scripts run from a shell, not from a skill. Stdlib only, Python 3.9+:
@@ -458,7 +461,7 @@ You can switch between installed profiles (`whit3rabbit`, `satoshi`, or your own
 
 ## What's in it
 
-Six skills.
+Seven skills.
 
 **`rabbit-writes`**: the writing skill, and the engine it runs on. Five modes, listed above.
 
@@ -499,6 +502,10 @@ A document carrying a concealed instruction is refused before the first request,
 `claude_check.py` does the mechanical half. It measures sizes, bullet and emphasis budgets, fenced commands pointing at missing paths, unresolved `@path` imports, and duplicate lines across files. The judgment half (would deleting this line cause the agent to make mistakes?) stays with the skill. Prose goes through the same engine as everything else, at register `docs`, under the active voice.
 
 Nothing is edited before the report, and nothing moves without approval. Deep context goes to `.agents/docs/` with a link back, keeping the repo's own `docs/` for its users. Module facts go to an AGENTS.md inside that module. The root file stays what it should have been: a map plus rules.
+
+**`rabbit-papers`**: works on a research paper's argument before its sentences. Five modes: plan, draft, audit, revise, and review. It never invents a citation, a number, or a result, and writes `[MISSING: ...]` where one belongs.
+
+`paper_check.py` does the mechanical half on LaTeX or Markdown: undefined citations and references, reference entries with defects, abstract numbers the body never states, and unreferenced figures. `--against` guards a revision against a lost citation, equation, or number. Review mode hands the manuscript alone to a fresh subagent.
 
 ```
 rabbit-writes/
@@ -556,6 +563,12 @@ rabbit-writes/
       references/           criteria.md, templates.md, restructure.md
       scripts/              _bootstrap.py, claude_check.py
       tests/                structure checks, discovery, thresholds, engine merge
+    rabbit-papers/
+      SKILL.md
+      CLAUDE.md
+      references/           argument, one file per section, review, field packs
+      scripts/              _bootstrap.py, paper_check.py, bib.py, lookup.py
+      tests/                LaTeX and Markdown checks, the revision guard, lookup with stubs
 ```
 
 ## Three bands, never conflated
@@ -688,6 +701,20 @@ The structural rule: **a memory file is a map plus rules, not a changelog or a c
 
 `claude_check.py` handles the mechanical checks (line counts, oversized bullets, emphasis budgets, dead fenced commands, missing file targets, unresolved `@path` imports, duplicate lines across files), while the skill performs the judgment pass on altitude, derivability, and currency. Deep context moves to `.agents/docs/` with link-backs, preserving the project's own `docs/` for human users.
 
+## Check a research paper with it
+
+```
+/rabbit-writes:rabbit-papers        # or just: "check my paper", "review this like a reviewer"
+```
+
+```bash
+python3 skills/rabbit-papers/scripts/paper_check.py main.tex
+```
+
+The checker follows `\input` and `\include`, reads the declared `.bib`, and reports by file and line. A clean run means the mechanics hold, and says nothing about whether the paper is right.
+
+`--lookup` is off unless you pass it. It asks Crossref and arXiv whether each cited reference exists, and it sends one DOI, arXiv identifier, or title per reference. `found` means a record exists. It never means the source says what your sentence says.
+
 ## Tests
 
 ```bash
@@ -697,6 +724,7 @@ python3 skills/rabbit-readme-improver/tests/run.py         # structure, links, v
 python3 skills/rabbit-reads/tests/run.py           # extraction, structure mapping, notes battery
 python3 skills/rabbit-rewrites/tests/run.py        # the model battery, and the bench that scores against it
 python3 skills/rabbit-agents-md/tests/run.py       # AGENTS.md and CLAUDE.md structure checks, discovery, engine merge
+python3 skills/rabbit-papers/tests/run.py          # LaTeX and Markdown paper checks, lookup with the network stubbed
 ```
 
 `run.py` needs nothing installed, which is the same promise the scripts make. `pytest` collects the same files if you have it, and `run.py -k <substring>` selects by name.
@@ -730,6 +758,14 @@ Plus three sources that shaped the architecture:
 - [Ruben Hassid, *I am just a text file*](https://ruben.substack.com/p/i-am-just-a-text-file): taste is boundaries, and a voice profile is mostly refusals
 
 `docs/COMPARISON.md` is the full writeup: what each repo does, tables of what they share and where they diverge, and the reasoning behind every borrow.
+
+`rabbit-papers` takes ideas, and no text, from five paper-writing skills. `docs/paper-research/SOURCES.md` names each one, its license, and what came from it:
+
+- [gulucaptain/Best-Paper-Writing-Skill](https://github.com/gulucaptain/Best-Paper-Writing-Skill)
+- [Master-cai/Research-Paper-Writing-Skills](https://github.com/Master-cai/Research-Paper-Writing-Skills)
+- [ysm827/paper-writing-skill](https://github.com/ysm827/paper-writing-skill)
+- [imbad0202/academic-research-skills](https://github.com/imbad0202/academic-research-skills)
+- [Gavin-Tao/claude-skills](https://github.com/Gavin-Tao/claude-skills)
 
 `rabbit-readme-improver`'s rules come from the same discipline applied to a different question: what do currently-popular READMEs actually do, measured rather than assumed. `docs/README_WRITEUP.md` has the methodology, the 100-repo table, and every finding. `docs/readme-analysis/` has the raw data and per-repo notes behind it.
 

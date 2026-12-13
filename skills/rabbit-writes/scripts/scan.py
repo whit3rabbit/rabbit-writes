@@ -84,6 +84,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 from rwlib import docx_text                      # noqa: E402
+from rwlib import latex_text                     # noqa: E402
 from rwlib import fixes as fixes_mod             # noqa: E402
 from rwlib import ste as ste_mod                # noqa: E402
 from rwlib import cli_error, facts, inflect, injection, language, registers, sarif, suppress  # noqa: E402
@@ -733,7 +734,7 @@ def apply_voice_distance(raw_text, fingerprint, stats, findings):
 
 def scan(raw_text, profile=None, exempt=True, voice_rules=None,
          suppressions=True, voice_fingerprint=None, ste="mechanical",
-         ste_mode=None):
+         ste_mode=None, latex=False):
     """`suppressions=False` leaves the inline `rabbit-allow` comments alone.
 
     readme_check.py passes it, because it merges these findings with its own
@@ -747,6 +748,11 @@ def scan(raw_text, profile=None, exempt=True, voice_rules=None,
     vocabulary band behind --ste, 'off' silences the lot. Unknown values
     raise here rather than reading as false, which would have made --no-ste
     a silent no-op.
+
+    `latex=True` reads `raw_text` as LaTeX source. Prose checks see
+    latex_text.mask(), which keeps line numbers, and the checks about how a
+    file was produced (invisible characters, scan_raw patterns, the safety
+    band) keep seeing the source.
     """
     if ste not in ("off", "mechanical", "all"):
         raise ValueError(
@@ -755,7 +761,8 @@ def scan(raw_text, profile=None, exempt=True, voice_rules=None,
             "'mechanical'." % (ste,))
     profile = profile or DEFAULT_REGISTER
     lex = lexicon_mod.load()
-    scored = apply_exemptions(raw_text) if exempt else raw_text
+    view = latex_text.mask(raw_text) if latex else raw_text
+    scored = apply_exemptions(view) if exempt else view
     skip = set(PROFILE_SKIP.get(profile, set()))
     ste_word_cap = None
     if voice_rules:
@@ -792,7 +799,7 @@ def scan(raw_text, profile=None, exempt=True, voice_rules=None,
         ste_word_cap = None if _cap is None or float(_cap) == 0 else _cap
     relax = PROFILE_RELAX.get(profile, {})
     findings = []
-    stats = compute_stats(raw_text)
+    stats = compute_stats(view)
     stats["_profile"] = profile
 
     # 1. Hidden unicode. Checked on the raw text; exemptions do not apply,
@@ -1043,18 +1050,20 @@ def scan(raw_text, profile=None, exempt=True, voice_rules=None,
     # exemption is about content, and an injection hides in exactly the spans it
     # protects. See rwlib/injection.py. Skip-gated per id like every other stage,
     # though no shipped register skips any of them: registers.py forbids it.
-    findings.extend(f for f in injection.scan(raw_text)
-                    if f["id"] not in skip)
+    safety = injection.scan(raw_text)
+    if latex:
+        safety = latex_text.merge_safety(safety, raw_text)
+    findings.extend(f for f in safety if f["id"] not in skip)
 
     # Voice rules run last and are never suppressed by the register profile.
     if voice_rules:
-        apply_voice_rules(scored, raw_text, voice_rules, stats, findings)
+        apply_voice_rules(scored, view, voice_rules, stats, findings)
 
     # The one voice measurement that is not a rule, and the only one that runs
     # without a rules file: a fingerprint is a separate artifact and a profile
     # may have one without the other.
     if voice_fingerprint:
-        apply_voice_distance(raw_text, voice_fingerprint, stats, findings)
+        apply_voice_distance(view, voice_fingerprint, stats, findings)
 
     # STE structural checks, report-only. Over `scored`, not `raw_text`: a
     # semicolon in a code fence is not prose, and the first calibration run
@@ -1089,7 +1098,8 @@ def scan(raw_text, profile=None, exempt=True, voice_rules=None,
     # a suppressed finding is still reported, it just stops counting. See rwlib/suppress.py.
     # The safety band is refused there.
     if suppressions:
-        allowances, problems = suppress.parse(raw_text)
+        allowances, problems = suppress.parse(
+            latex_text.suppression_view(raw_text) if latex else raw_text)
         allowances.extend(suppress.profile_allowances(voice_rules))
         used, refused = suppress.apply(findings, allowances)
         findings.extend(suppress.audit(allowances, problems, used,
@@ -1988,6 +1998,19 @@ def main():
                                 "was measured"
                                 % (os.path.basename(fingerprint_path), exc))
 
+    latex = latex_text.is_latex(args.file)
+    if latex and applying:
+        # The checks run over a prose view of the source, and a fix computed
+        # against that view has nowhere safe to land in the markup.
+        print(cli_error.format_file_error(
+            "scan.py", args.file, "file", expected_type="text markdown file",
+            details="%s cannot write LaTeX. Run without it for findings, and "
+                    "edit the .tex by hand"
+                    % ("--apply-safe" if args.apply_safe else "--apply-model"),
+            examples=examples
+        ), file=sys.stderr)
+        return 2
+
     if args.apply_safe:
         return run_apply_safe(text, args.file, voice_rules, args.write,
                               to_stdout=args.stdout, newline=newlines,
@@ -2004,7 +2027,7 @@ def main():
                  else "all" if args.ste else "mechanical")
     findings, stats = scan(text, args.profile, exempt, voice_rules,
                            voice_fingerprint=voice_fingerprint,
-                           ste=ste_scope, ste_mode=args.ste_mode)
+                           ste=ste_scope, ste_mode=args.ste_mode, latex=latex)
     if docx_findings:
         # The docx-declared hidden runs, merged after the scan over the visible
         # text so both halves land in one report and one --check verdict. Their

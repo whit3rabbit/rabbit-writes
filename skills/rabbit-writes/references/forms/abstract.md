@@ -49,4 +49,4 @@ An abstract sits at or under the reliability floor `scan.py` reports, so burstin
 
 What still applies is the `academic` register's vocabulary handling and the `formal` extra-strict cells on promotional language and significance inflation. Those two are worth the strictness in this form more than anywhere else in the register: an abstract is where a paper is most tempted to overclaim, because it is the part that gets read.
 
-`verify.py` is the tool for the one check that matters here. Run it against the paper with facts checked rather than allowed. It compares numbers, dates, and quotations as multisets in both directions, so a figure that appears in the abstract but not in the paper is reported, and that is the failure this form invites.
+The check that matters most here is a figure the abstract states and the paper never does. `paper_check.py` in the `rabbit-papers` skill reports it as `paper-abstract-number`. `verify.py` compares whole files in both directions, so every number the abstract rightly leaves out would bury the answer.
