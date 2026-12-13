@@ -239,7 +239,11 @@ class Paper:
                 | {m.group(1).strip() for m in BBL_ENTRY_RX.finditer(text)})
 
     def _name(self, path):
-        return os.path.relpath(os.path.realpath(path), self.root)
+        # A label for output, never reopened. "/" on every platform, so a
+        # finding and a --json key read the same on Windows (CI caught
+        # "sections\\results.tex").
+        rel = os.path.relpath(os.path.realpath(path), self.root)
+        return rel.replace(os.sep, "/")
 
     def add(self, name, *found):
         self.findings.setdefault(name, []).extend(found)
