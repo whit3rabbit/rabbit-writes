@@ -115,3 +115,19 @@ def test_a_path_built_from_a_macro_is_noted_not_refused():
     with tree(files) as root:
         proc = run(root, "main.tex", "--arxiv", "--no-voice")
     assert "uses a macro, so --arxiv did not check it" in proc.stdout, proc.stdout
+
+
+def test_accepted_source_forms_stay_quiet():
+    """Forms from 18 CC BY arXiv sources arXiv built: a macro argument in a
+    graphics path, and a .bib declared outside the directory with the .bbl
+    shipped beside main.tex."""
+    macro = edit(r"\includegraphics[width=\linewidth]{plot}",
+                 "\\newcommand{\\fig}[1]{\\includegraphics{figures/#1.pdf}}\n"
+                 "\\fig{plot}")
+    assert arxiv(macro) == [], arxiv(macro)
+    bbl = edit("{refs}", "{../bib/refs}",
+               {"main.bbl": "\\begin{thebibliography}{1}\n\\bibitem{lee2020} A.\n"
+                            "\\end{thebibliography}\n"}, ["refs.bib"])
+    found = check(bbl, "main.tex", "--arxiv")
+    assert [f for f in found if f[0] in ("paper-arxiv-path", "paper-input-missing",
+                                         "paper-cite-undefined")] == [], found

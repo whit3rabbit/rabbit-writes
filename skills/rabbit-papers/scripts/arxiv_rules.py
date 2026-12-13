@@ -130,7 +130,8 @@ def _macro(paper, name, line, value):
     Expanding it needs TeX, so the path is noted and left unchecked rather
     than reported as characters arXiv refuses.
     """
-    if "\\" not in value:
+    # "#1" is a macro's argument, as in \includegraphics{figures/#1}.
+    if "\\" not in value and "#" not in value:
         return False
     paper.notes.append("%s:%d path %s uses a macro, so --arxiv did not check it"
                        % (name, line, value.strip()))
@@ -227,6 +228,11 @@ def check(paper):
                         "and arXiv's file names are case-sensitive" % target,
                         m.group(2)))
         for m in BIBFILE_RX.finditer(text):
+            # With a .bbl named after the main file arXiv never opens the .bib,
+            # so its path cannot fail the build. One accepted arXiv source
+            # declares ../bib/mybib and ships countableScales.bbl.
+            if exact(root, stem + ".bbl") == "ok":
+                break
             for value in m.group(1).split(","):
                 line = line_of(text, m.start())
                 if _macro(paper, name, line, value):
