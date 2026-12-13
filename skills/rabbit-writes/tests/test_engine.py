@@ -672,12 +672,22 @@ def test_lexicon_9_words_raise_nothing_above_p2_in_any_corpus():
     scan = scan_module()
     root = os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.dirname(os.path.abspath(__file__)))))
-    paths = []
-    for pattern in (("readme-analysis", "repos", "*", "README.md"),
-                    ("academic-corpus", "texts", "*.txt"),
-                    ("detector-corpus", "texts", "*")):
-        paths += glob.glob(os.path.join(root, "docs", *pattern))
-    assert len(paths) >= 149, "expected all three corpora, found %d" % len(paths)
+    # The READMEs are tracked. The paper texts and the detector samples are
+    # gitignored (a checkout carries their manifests, not the prose), so CI
+    # has only the first. Each one present must be whole.
+    paths = glob.glob(os.path.join(root, "docs", "readme-analysis", "repos",
+                                   "*", "README.md"))
+    assert len(paths) == 100, "expected the 100-README corpus, found %d" % len(paths)
+    for name, pattern, size in (("academic-corpus", "*.txt", 19),
+                                ("detector-corpus", "*", 30)):
+        found = glob.glob(os.path.join(root, "docs", name, "texts", pattern))
+        if not found:
+            print("    note: docs/%s/texts is not present, so it was not "
+                  "scanned" % name)
+            continue
+        assert len(found) >= size, "expected %d in %s, found %d" % (
+            size, name, len(found))
+        paths += found
     words = LEXICON_9_TIER1 + LEXICON_9_TIER3
     rx = re.compile(r"(?<![\w-])(?:%s)(?![\w-])" % "|".join(words), re.I)
     hits = []
