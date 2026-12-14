@@ -5,6 +5,8 @@ Each rule gets planted flaws that must report and decoys that must not, in
 LaTeX and in Markdown. The decoys are forms taken from the academic corpus.
 """
 
+import os
+
 from helpers import check, ids
 
 MAIN = r"""\documentclass{article}
@@ -311,8 +313,11 @@ def test_json_hashes_the_bytes_that_were_checked():
     with tree({"main.tex": body}) as root:
         payload = json.loads(run(root, "main.tex", "--json",
                                  "--no-voice").stdout)
+        # The bytes on disk, which carry CRLF on Windows (text-mode write).
+        with open(os.path.join(root, "main.tex"), "rb") as fh:
+            want = hashlib.sha256(fh.read()).hexdigest()
     digests = {f["file"]: f["sha256"] for f in payload["files"]}
-    assert digests["main.tex"] == hashlib.sha256(body.encode()).hexdigest()
+    assert digests["main.tex"] == want
 
 
 def test_table_corpus_forms_stay_quiet():

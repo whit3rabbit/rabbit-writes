@@ -2,6 +2,7 @@
 """One planted flaw per check, and a clean paper that reports nothing."""
 
 import json
+import os
 
 from helpers import check, ids, run, tree
 
@@ -146,10 +147,15 @@ def test_json_names_the_bytes_it_judged():
     files = paper()
     with tree(files) as root:
         payload = json.loads(run(root, "main.tex", "--json", "--no-voice").stdout)
+        # Hash the bytes on disk, not the string: text-mode writes CRLF on
+        # Windows, and the checker reports the file as it found it.
+        want = {}
+        for name in ("main.tex", "sections/results.tex", "refs.bib"):
+            with open(os.path.join(root, name), "rb") as fh:
+                want[name] = hashlib.sha256(fh.read()).hexdigest()
     got = {f["file"]: f["sha256"] for f in payload["files"]}
-    for name in ("main.tex", "sections/results.tex", "refs.bib"):
-        want = hashlib.sha256(files[name].encode("utf-8")).hexdigest()
-        assert got[name] == want, (name, got)
+    for name, digest in want.items():
+        assert got[name] == digest, (name, got)
 
 
 def test_bad_path_exits_2():
