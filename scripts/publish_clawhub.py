@@ -46,10 +46,14 @@ def plugin_manifest():
 
 
 def default_changelog():
-    """The top Unreleased paragraph of CHANGELOG.md, unwrapped to one line."""
+    """The first paragraph of CHANGELOG.md's top entry, unwrapped to one line.
+
+    The top `## ` heading, whatever it says: `Unreleased` while work is in
+    flight, a dated version once released, and a publish follows a release.
+    """
     with open(os.path.join(ROOT, "CHANGELOG.md"), encoding="utf-8") as fh:
         text = fh.read()
-    m = re.search(r"^## Unreleased\s*\n\s*\n(.+?)\n\s*\n", text, re.S | re.M)
+    m = re.search(r"^## [^\n]*\n\s*\n(.+?)\n\s*\n", text, re.S | re.M)
     if not m:
         return "See CHANGELOG.md in the plugin repository."
     return " ".join(m.group(1).split())
@@ -66,8 +70,8 @@ def main(argv=None):
     parser.add_argument("--json", action="store_true",
                         help="Forward --json to the CLI for machine-readable output.")
     parser.add_argument("--changelog",
-                        help="Changelog text for the run note. Default: the top "
-                             "Unreleased paragraph of CHANGELOG.md.")
+                        help="Changelog text for the run note. Default: the first "
+                             "paragraph of CHANGELOG.md's top entry.")
     parser.add_argument("--slug-prefix", default="",
                         help="Prefix for the suggested slug, printed for the human.")
     parser.add_argument("--clawhub-bin", default="clawhub",

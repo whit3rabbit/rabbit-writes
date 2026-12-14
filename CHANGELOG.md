@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 (2026-12-13)
 
 Six passes. The first was architecture and evidence and changed nothing about
 what the engine flags. The second changes it in six places, the third resolves
